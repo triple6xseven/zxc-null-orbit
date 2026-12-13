@@ -46,8 +46,8 @@ let audio, audioOrigin, audioStep, audioBus, noise;
 
 function resize() {
   const scale = Math.min(devicePixelRatio || 1, 2);
-  width = canvas.clientWidth;
-  height = canvas.clientHeight;
+  width = window.innerWidth;
+  height = window.innerHeight;
   canvas.width = Math.round(width * scale);
   canvas.height = Math.round(height * scale);
   ctx.setTransform(scale, 0, 0, scale, 0, 0);
