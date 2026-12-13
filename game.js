@@ -2,9 +2,8 @@
 
 const $ = (selector) => document.querySelector(selector);
 const canvas = $('#field');
-const ctx = canvas.getContext('2d', { alpha: false });
-const grid = document.createElement('canvas');
-const gridCtx = grid.getContext('2d', { alpha: false });
+const surface = $('#surface');
+const ctx = canvas.getContext('2d');
 const controls = new Map();
 const modes = [...document.querySelectorAll('[data-mode]')];
 const settings = [
@@ -39,7 +38,7 @@ const timeOutput = $('#time');
 const bestOutput = $('#best');
 const modeNote = $('#mode-note');
 let sound = read('sound') !== 'off';
-let width, height, unit, cx, cy, gridSize, veil;
+let width, height, unit, cx, cy, drawWidth, drawHeight;
 let angle, camera, elapsed, nextHit, previousHit, gapCenter, rings, pattern, seed, shownTime;
 let idle = 0;
 let audio, audioOrigin, audioStep, audioBus, noise;
@@ -48,20 +47,23 @@ function resize() {
   const scale = Math.min(devicePixelRatio || 1, 2);
   width = window.innerWidth;
   height = window.innerHeight;
-  canvas.width = Math.round(width * scale);
-  canvas.height = Math.round(height * scale);
-  ctx.setTransform(scale, 0, 0, scale, 0, 0);
-  cx = width / 2;
-  cy = height / 2 + (width < height ? 24 : 0);
   unit = Math.min(width, height) * .46;
-  gridSize = Math.ceil(Math.hypot(width, height)) + 4;
-  grid.width = grid.height = Math.ceil(gridSize * scale);
-  gridCtx.setTransform(grid.width / gridSize, 0, 0, grid.height / gridSize, grid.width / 2, grid.height / 2);
-  drawGrid();
-  veil = ctx.createRadialGradient(cx, cy, unit * .12, cx, cy, unit * 1.7);
-  veil.addColorStop(0, 'rgba(16,14,23,.91)');
-  veil.addColorStop(.58, 'rgba(16,14,23,.57)');
-  veil.addColorStop(1, 'rgba(16,14,23,.19)');
+  const radius = Math.ceil(unit * 1.68);
+  const midY = height / 2 + (width < height ? 24 : 0);
+  const left = Math.max(0, Math.floor(width / 2 - radius));
+  const top = Math.max(0, Math.floor(midY - radius));
+  drawWidth = Math.min(width - left, radius * 2);
+  drawHeight = Math.min(height - top, radius * 2);
+  canvas.style.left = left + 'px';
+  canvas.style.top = top + 'px';
+  canvas.style.width = drawWidth + 'px';
+  canvas.style.height = drawHeight + 'px';
+  canvas.width = Math.round(drawWidth * scale);
+  canvas.height = Math.round(drawHeight * scale);
+  ctx.setTransform(scale, 0, 0, scale, 0, 0);
+  cx = width / 2 - left;
+  cy = midY - top;
+  surface.style.setProperty('--center-y', midY + 'px');
 }
 window.addEventListener('resize', resize);
 resize();
@@ -187,6 +189,7 @@ function music() {
 
 function show(next, status = '') {
   phase = next;
+  surface.classList.toggle('dimmed', next !== 'live');
   controls.clear();
   $('#panel').hidden = next === 'live';
   $('#pause').hidden = next !== 'live';
@@ -289,31 +292,19 @@ function annulus(inner, outer, startAngle, endAngle, target = ctx) {
   target.closePath();
 }
 
-function drawGrid() {
-  for (let i = 0; i < 10; i++) {
-    annulus(0, gridSize / unit, i * sector, (i + 1) * sector, gridCtx);
-    gridCtx.fillStyle = i % 2 ? '#171321' : '#1c1625';
-    gridCtx.fill();
-    gridCtx.strokeStyle = '#302336';
-    gridCtx.lineWidth = 1;
-    gridCtx.stroke();
-  }
-  for (let i = 0; i < 5; i++) {
-    const radius = orbit + i * .235;
-    annulus(radius, radius + .001, 0, tau, gridCtx);
-    gridCtx.strokeStyle = i === 0 ? '#826272' : '#403044';
-    gridCtx.stroke();
-  }
-}
-
 function paint() {
   const live = phase === 'live';
   const displayAngle = phase === 'ready' ? idle * -.42 : camera;
   const hue = settings[mode].hue + Math.floor(elapsed / 15) * 28;
+  ctx.clearRect(0, 0, drawWidth, drawHeight);
   ctx.save();
   ctx.translate(cx, cy);
   ctx.rotate(displayAngle);
-  ctx.drawImage(grid, -gridSize / 2, -gridSize / 2, gridSize, gridSize);
+  ctx.beginPath();
+  ctx.arc(0, 0, orbit * unit, 0, tau);
+  ctx.lineWidth = 1;
+  ctx.strokeStyle = '#826272';
+  ctx.stroke();
   const visibleRings = phase === 'ready' ? [
     { r: .44, opening: 1, half: 1.1, shade: 0 },
     { r: .77, opening: -.5, half: .65, shade: 2 },
@@ -360,10 +351,7 @@ function paint() {
     ctx.fill();
   }
   ctx.restore();
-  if (!live) {
-    ctx.fillStyle = veil;
-    ctx.fillRect(0, 0, width, height);
-  }
+
 }
 
 let previous = performance.now();
@@ -392,18 +380,18 @@ function side(event) {
   return event.clientX < width / 2 ? -1 : 1;
 }
 
-canvas.addEventListener('pointerdown', (event) => {
+surface.addEventListener('pointerdown', (event) => {
   if (phase !== 'live' || event.button !== 0) return;
-  canvas.setPointerCapture(event.pointerId);
+  surface.setPointerCapture(event.pointerId);
   controls.set(event.pointerId, side(event));
 });
-canvas.addEventListener('pointermove', (event) => {
+surface.addEventListener('pointermove', (event) => {
   if (controls.has(event.pointerId)) controls.set(event.pointerId, side(event));
 });
 for (const name of ['pointerup', 'pointercancel', 'lostpointercapture']) {
-  canvas.addEventListener(name, (event) => controls.delete(event.pointerId));
+  surface.addEventListener(name, (event) => controls.delete(event.pointerId));
 }
-canvas.addEventListener('contextmenu', (event) => event.preventDefault());
+surface.addEventListener('contextmenu', (event) => event.preventDefault());
 
 const keys = { ArrowLeft: -1, KeyA: -1, ArrowRight: 1, KeyD: 1 };
 window.addEventListener('keydown', (event) => {
