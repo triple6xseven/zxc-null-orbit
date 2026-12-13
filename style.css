@@ -25,7 +25,7 @@ body {
   position: absolute;
   inset: 0;
   background: repeating-conic-gradient(from 18deg at 50% var(--center-y, 50%),
-    #171321 0deg 35.6deg, #302336 36deg, #1c1625 36.2deg 71.6deg, #302336 72deg);
+    #171321 0deg 59.6deg, #302336 60deg, #1c1625 60.2deg 119.6deg, #302336 120deg);
 }
 #field { position: absolute; pointer-events: none }
 #surface.dimmed::after {

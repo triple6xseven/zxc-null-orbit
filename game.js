@@ -7,14 +7,19 @@ const ctx = canvas.getContext('2d');
 const controls = new Map();
 const modes = [...document.querySelectorAll('[data-mode]')];
 const settings = [
-  { speed: .82, beats: [3, 3, 2, 2], gap: 2.9, drift: 1.4, bpm: 142, hue: 15, turns: 2, goal: Infinity, note: 'Два кольца подряд на сильную долю' },
-  { speed: 1.04, beats: [3, 2, 2, 1.5], gap: 2.4, drift: 2.2, bpm: 163, hue: 314, turns: 3, goal: Infinity, note: 'Узкие окна и резкие развороты' },
-  { speed: 1.25, beats: [2, 1.5, 1.5, 2], gap: 2.03, drift: 3, bpm: 184, hue: 168, turns: 4, goal: Infinity, note: 'Быстрые связки и развороты на пол-оборота' },
-  { speed: 1.04, beats: [3, 2, 2, 1.5], gap: 2.43, drift: 2.6, bpm: 172, hue: 42, turns: 3, goal: 60, note: 'Выживи 60 секунд до финального удара' },
-  { speed: 1.09, beats: [2, 2, 1.5, 2.5], gap: 2.25, drift: 2.3, bpm: 166, hue: 205, turns: 3, goal: 45, note: 'Одна трасса на всех · 45 секунд' },
+  { speed: .82, beats: [3, 3, 2, 2], drift: 1.4, bpm: 142, hue: 15, turns: 2, goal: Infinity, note: 'Два кольца подряд на сильную долю' },
+  { speed: 1.04, beats: [3, 2, 2, 1.5], drift: 2.2, bpm: 163, hue: 314, turns: 3, goal: Infinity, note: 'Проходы резко меняют сторону' },
+  { speed: 1.25, beats: [2, 1.5, 1.5, 2], drift: 3, bpm: 184, hue: 168, turns: 4, goal: Infinity, note: 'Плотные серии с резкими сменами курса' },
+  { speed: 1.04, beats: [3, 2, 2, 1.5], drift: 2.6, bpm: 172, hue: 42, turns: 3, goal: 60, note: 'Выживи 60 секунд до финального удара' },
+  { speed: 1.09, beats: [2, 2, 1.5, 2.5], drift: 2.3, bpm: 166, hue: 205, turns: 3, goal: 45, note: 'Одна трасса на всех · 45 секунд' },
 ];
 const tau = Math.PI * 2;
-const sector = tau / 10;
+const sector = tau / 6;
+const apothem = Math.cos(sector / 2);
+const firstOpening = -Math.PI / 2;
+const sideCount = 6;
+const vertexX = Array.from({ length: sideCount }, (_, i) => Math.cos(firstOpening + (i - .5) * sector) / apothem);
+const vertexY = Array.from({ length: sideCount }, (_, i) => Math.sin(firstOpening + (i - .5) * sector) / apothem);
 const orbit = .31;
 const thickness = .094;
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -38,7 +43,7 @@ const timeOutput = $('#time');
 const bestOutput = $('#best');
 const modeNote = $('#mode-note');
 let width, height, unit, cx, cy, drawWidth, drawHeight;
-let angle, camera, elapsed, nextHit, previousHit, gapCenter, rings, pattern, seed, shownTime;
+let angle, camera, elapsed, nextHit, previousHit, gapSide, rings, pattern, seed, shownTime;
 let idle = 0;
 
 function resize() {
@@ -67,12 +72,12 @@ window.addEventListener('resize', resize);
 resize();
 
 function reset() {
-  angle = -Math.PI / 2;
+  angle = firstOpening;
   camera = 0;
   elapsed = 0;
   nextHit = 5 * 60 / settings[mode].bpm;
   previousHit = 0;
-  gapCenter = angle;
+  gapSide = 0;
   rings = [];
   pattern = 0;
   seed = mode === 4 ? Number(day.replaceAll('-', '')) : Math.floor(Math.random() * 2 ** 32);
@@ -131,29 +136,12 @@ function finish(cleared) {
   show('lost', status + ' · ' + format(score));
 }
 
-const formations = [
-  { facets: 10, relief: 0, skew: 0, spin: 0, fork: false },
-  { facets: 6, relief: .075, skew: .42, spin: 0, fork: false },
-  { facets: 4, relief: .09, skew: -.54, spin: 0, fork: false },
-  { facets: 8, relief: .045, skew: .16, spin: .87, fork: true },
-  { facets: 6, relief: .064, skew: -.32, spin: -1.32, fork: false },
-  { facets: 5, relief: .064, skew: .48, spin: 1.05, fork: true },
+const turnPatterns = [
+  [1, 1, -1, 1, -2, 1, -1, 2],
+  [1, -2, 2, 1, -1, -2, 1, 2],
+  [2, -2, 3, 1, -2, 2, -1, 3],
 ];
-const phrases = [
-  [0, 1, 0, 2, 1, 3, 0, 4],
-  [1, 2, 3, 1, 4, 2, 5, 0],
-  [2, 4, 5, 1, 3, 4, 2, 5],
-];
-
-function gapAt(ring, layer) {
-  return ring.opening + ring.spin * (elapsed - ring.hit) + ring.skew * (layer - .5);
-}
-
-function reliefAt(ring, theta) {
-  const turn = (theta - ring.opening) * ring.facets / tau;
-  const triangle = 2 * Math.abs(turn - Math.floor(turn + .5));
-  return ring.relief * (triangle - .5);
-}
+let patternDirection;
 
 function spawn(ramp) {
   const level = settings[mode];
@@ -162,23 +150,18 @@ function spawn(ramp) {
   while (elapsed + lead >= nextHit) {
     const spacing = level.beats[pattern % level.beats.length];
     const speed = level.speed * (1 + ramp * .45);
-    const openTravel = Math.max(.12, nextHit - previousHit - (thickness + .053) / speed);
-    const availableAngle = openTravel * (4.65 + level.turns * .16) + (level.gap - ramp * .44) * sector - .3;
-    const maxTurn = Math.max(1, Math.min(level.turns + (ramp > .55 ? 1 : 0), Math.floor(availableAngle / sector)));
-    const turn = pattern === 0 ? 0 : (1 + Math.floor(random() * maxTurn)) * (random() < .5 ? -1 : 1);
-    gapCenter = wrap(gapCenter + turn * sector);
-    const phrase = phrases[Math.min(2, mode)];
-    const form = formations[phrase[pattern % phrase.length]];
-    const mirror = turn < 0 ? -1 : 1;
+    const phrase = turnPatterns[Math.min(2, mode)];
+    if (pattern % phrase.length === 0) patternDirection = random() < .5 ? -1 : 1;
+    const openTravel = Math.max(0, nextHit - previousHit - (thickness + .053) / speed);
+    const allowed = Math.max(1, Math.floor((openTravel * (4.65 + level.turns * .16) + .55) / sector));
+    const requested = phrase[pattern % phrase.length] * patternDirection;
+    const turn = pattern === 0 ? 0 : Math.sign(requested) * Math.min(Math.abs(requested), allowed);
+    gapSide = (gapSide + turn + sideCount) % sideCount;
     rings.push({
-      ...form,
-      skew: form.skew * mirror,
-      spin: form.spin * mirror,
       hit: nextHit,
       speed,
       r: 0,
-      opening: gapCenter,
-      half: (level.gap - ramp * .44) * sector / 2,
+      gap: gapSide,
       shade: pattern % 4,
     });
     previousHit = nextHit;
@@ -202,44 +185,42 @@ function advance(dt, steering) {
   spawn(ramp);
   for (const ring of rings) {
     ring.r = orbit - thickness / 2 + (ring.hit - elapsed) * ring.speed;
-    const distance = orbit - ring.r - reliefAt(ring, angle);
-    if (distance < -.029 || distance > thickness + .024) continue;
-    const edge = Math.min(1, Math.max(0, distance / thickness));
-    const offset = wrap(angle - gapAt(ring, edge));
-    const clearance = ring.half - .083;
-    if (Math.abs(offset) > clearance && (!ring.fork || Math.abs(wrap(offset - Math.PI)) > clearance)) {
+    if (ring.r > orbit + .029 || ring.r + thickness < orbit * apothem - .029) continue;
+    const offset = wrap(angle - firstOpening - ring.gap * sector);
+    if (Math.abs(offset) <= sector / 2 - .09) continue;
+    const sideOffset = offset - Math.round(offset / sector) * sector;
+    const projected = orbit * Math.cos(sideOffset);
+    if (projected >= ring.r - .026 && projected <= ring.r + thickness + .026) {
       finish(false);
       return;
     }
   }
-  while (rings.length && rings[0].r + thickness + .045 < .12) rings.shift();
+  while (rings.length && rings[0].r + thickness < .10) rings.shift();
 }
 
-function edgePath(ring, radius, from, to, move) {
-  const steps = Math.ceil(Math.abs(to - from) * ring.facets * 5 / tau);
-  for (let i = 0; i <= steps; i++) {
-    const theta = from + (to - from) * i / steps;
-    const r = Math.max(.02, radius + reliefAt(ring, theta)) * unit;
-    const x = Math.cos(theta) * r;
-    const y = Math.sin(theta) * r;
-    if (i === 0 && move) ctx.moveTo(x, y); else ctx.lineTo(x, y);
-  }
+const previewWalls = [
+  { r: .44, gap: 2, shade: 0 },
+  { r: .73, gap: 5, shade: 2 },
+  { r: 1.02, gap: 1, shade: 1 },
+  { r: 1.30, gap: 3, shade: 0 },
+];
+
+function vertex(index, radius, move) {
+  const x = vertexX[index % sideCount] * radius;
+  const y = vertexY[index % sideCount] * radius;
+  if (move) ctx.moveTo(x, y); else ctx.lineTo(x, y);
 }
 
-function barrier(ring, offset, span, hue) {
-  const from = gapAt(ring, 0) + ring.half + offset;
-  const outside = gapAt(ring, 1) + ring.half + offset;
+function barrier(ring, hue) {
+  const inner = Math.max(.02, ring.r) * unit;
+  const outer = (ring.r + thickness) * unit;
+  const first = ring.gap + 1;
   ctx.beginPath();
-  edgePath(ring, ring.r + thickness, outside, outside + span, true);
-  edgePath(ring, ring.r, from + span, from, false);
+  for (let i = 0; i < sideCount; i++) vertex(first + i, outer, i === 0);
+  for (let i = sideCount - 1; i >= 0; i--) vertex(first + i, inner, false);
   ctx.closePath();
   ctx.fillStyle = 'hsl(' + hue + ', 90%, 54%)';
   ctx.fill();
-  ctx.beginPath();
-  edgePath(ring, ring.r + thickness, outside, outside + span, true);
-  ctx.strokeStyle = 'hsl(' + hue + ', 100%, 83%)';
-  ctx.lineWidth = 2;
-  ctx.stroke();
 }
 
 function paint() {
@@ -255,24 +236,11 @@ function paint() {
   ctx.lineWidth = 1;
   ctx.strokeStyle = '#826272';
   ctx.stroke();
-  const visibleRings = phase === 'ready' ? [
-    { ...formations[1], r: .44, opening: 1, half: 1.1, shade: 0, hit: 0 },
-    { ...formations[3], r: .77, opening: -.5, half: .65, shade: 2, hit: 0 },
-    { ...formations[2], r: 1.10, opening: -2, half: .87, shade: 1, hit: 0 },
-    { ...formations[5], r: 1.43, opening: 2.2, half: .92, shade: 0, hit: 0 },
-  ] : rings;
-  for (const ring of visibleRings) {
-    const color = hue + ring.shade * 13 + (ring.fork ? 28 : 0);
-    const span = (ring.fork ? Math.PI : tau) - ring.half * 2;
-    barrier(ring, 0, span, color);
-    if (ring.fork) barrier(ring, Math.PI, span, color);
-  }
+  const visibleRings = phase === 'ready' ? previewWalls : rings;
+  for (const ring of visibleRings) barrier(ring, hue + ring.shade * 13);
   ctx.beginPath();
   const pulse = reducedMotion ? 1 : 1 + .071 * Math.cos((live ? elapsed * settings[mode].bpm / 60 : idle) * tau);
-  for (let i = 0; i < 10; i++) {
-    const radius = unit * .16 * pulse;
-    ctx.lineTo(Math.cos(i * sector) * radius, Math.sin(i * sector) * radius);
-  }
+  for (let i = 0; i < sideCount; i++) vertex(i, unit * .145 * pulse, i === 0);
   ctx.closePath();
   ctx.fillStyle = '#100e17';
   ctx.fill();
