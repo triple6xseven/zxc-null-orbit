@@ -59,7 +59,6 @@ button {
 }
 button:focus-visible { outline: 2px solid #fff; outline-offset: 3px }
 .utility button { min-width: 46px }
-#sound[aria-pressed=false] { color: var(--muted); text-decoration: line-through }
 .telemetry {
   top: calc(69px + env(safe-area-inset-top));
   border-top: 1px solid #5b4146;
