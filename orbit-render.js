@@ -14,10 +14,48 @@
     [[14,19,33],[117,189,251],[159,154,245],[255,190,115]]
   ];
   const offset = {pulse:0,rift:1,collapse:3,daily:2,minute:4,overdrive:1,singularity:4};
+  const scoreLooks = {
+    undertow:{bpm:128,bars:8,colors:[
+      [[5,20,29],[91,234,216],[54,126,185],[250,223,160]],
+      [[5,22,32],[114,221,233],[55,119,189],[251,211,154]],
+      [[5,27,30],[137,227,191],[46,151,154],[255,224,170]]
+    ]},
+    breakline:{bpm:158,bars:4,colors:[
+      [[26,16,29],[248,180,105],[160,103,236],[255,232,177]],
+      [[24,16,35],[241,154,119],[160,117,249],[255,226,137]],
+      [[28,18,30],[249,196,113],[194,106,223],[255,225,171]]
+    ]},
+    prism:{bpm:176,bars:4,colors:[
+      [[15,19,30],[122,229,205],[140,128,250],[250,226,176]],
+      [[22,15,34],[231,154,228],[110,153,252],[255,223,145]],
+      [[10,21,34],[124,204,248],[117,107,242],[255,221,167]],
+      [[19,13,31],[235,165,207],[161,140,251],[255,229,162]]
+    ]}
+  };
+  const accentSets = { breakline:[.75,2.25,3.5], prism:[0,1.5,3] };
+  const mixPalette=(a,b,mix)=>a.map((c,k)=>c.map((v,j)=>Math.round(v+(b[k][j]-v)*mix)).join(','));
+  function scoreColor(beat,mode,reduced) {
+    const look=scoreLooks[mode], i=reduced?0:Math.floor(beat/(look.bars*4));
+    const a=look.colors[i%look.colors.length], b=look.colors[(i+1)%look.colors.length];
+    const p=reduced?0:(beat/(look.bars*4))-i;
+    return mixPalette(a,b,smooth(mode==='undertow'?0:.33,.98,p));
+  }
+  function rhythm(beat,mode,reduced) {
+    if(reduced)return [0,0,0];
+    if(mode==='undertow'){
+      const swell=(1-Math.cos(beat*TAU/16))*.5;
+      return [swell,1-swell,.5+(Math.sin(beat*TAU/32))*.5];
+    }
+    const p=beat%4;
+    return accentSets[mode].map(a=>{
+      let d=Math.abs(p-a);d=Math.min(d,4-d);
+      return 1-smooth(.03,.44,d);
+    });
+  }
   function colorAt(t, mode) {
     const pos = t / (mode==='singularity'?8:mode==='overdrive'?10:15) + (offset[mode] || 0), i = Math.floor(pos);
     const mix = smooth(.64, 1, pos-i), a=palettes[(i%5+5)%5], b=palettes[((i+1)%5+5)%5];
-    return a.map((c,k)=>c.map((v,j)=>Math.round(v+(b[k][j]-v)*mix)).join(','));
+    return mixPalette(a,b,mix);
   }
   const rgba=(c,a)=>'rgba('+c+','+a+')';
   // A softened hexagon with exact radial-ray intersection; no sprites or layers jump at vertices.
@@ -40,6 +78,13 @@
     return points;
   }
   const whole=projectArc(0,TAU);
+  const surfaceHatch=Array.from({length:3},(_,i)=>[-.20+i*.126,1.10+i*.126]);
+  const facets=[
+    [[-.04,.24],[.24,-.05],[.02,.54]],
+    [[-.04,.93],[.27,1.04],[.03,.64]],
+    [[1.04,.10],[1.04,.57],[.88,.41],[.75,-.05]],
+    [[1.04,.7],[1.04,1.02],[.68,1.02]]
+  ];
   const grooves=Array.from({length:6},(_,i)=>projectArc(i*SIDE+.08,(i+1)*SIDE-.16));
   const iris=Array.from({length:6},(_,i)=>{
     const a=SIDE*(i+.5),b=a+SIDE;
@@ -76,16 +121,19 @@
       const h=(a)=>{const n=Math.sin(a*389.943+13.81)*7981.145;return n-Math.floor(n);};
       return [h(i*2),h(i*3+100),h(i+99)];
     });
-    let grad=null,haze=null,gradKey='';
+    let grad=null,haze=null,clouds=[],gradKey='';
     const geometry=new WeakMap();
     function draw(s) {
       if(viewportDirty)size();
       c.setTransform(dpr,0,0,dpr,0,0);
       const time=Math.max(0,+s.elapsed||0), camera=+s.camera||0, angle=+s.angle||0;
-      const [ink,primary,secondary,ship]=colorAt(time,s.modeId);
+      const score=scoreLooks[s.modeId], reduced=!!s.reducedMotion;
+      const beat=Number.isFinite(s.beat)?Math.max(0,s.beat):score?time*score.bpm/60:0;
+      const [a0,a1,a2]=score?rhythm(beat,s.modeId,reduced):[0,0,0];
+      const [ink,primary,secondary,ship]=score?scoreColor(beat,s.modeId,reduced):colorAt(time,s.modeId);
       const phaseBeat=Number.isFinite(s.beat)?((s.beat%1)+1)%1:0;
       const breath=s.reducedMotion?0:(1-smooth(0,.66,phaseBeat));
-      const key=[ink,primary,secondary,W,H].join('|');
+      const key=[ink,primary,secondary,W,H,s.modeId==='undertow'?'clouds':'ink'].join('|');
       if(gradKey!==key || !grad){
         grad=c.createRadialGradient(cx,cy,0,cx,cy,Math.max(R*3.7,Math.hypot(W,H)*.52));
         grad.addColorStop(0,'rgb('+ink+')');grad.addColorStop(.58,'rgb('+ink+')');
@@ -93,9 +141,46 @@
         haze=c.createLinearGradient(0,H,W,0);
         haze.addColorStop(0,rgba(secondary,.15)); haze.addColorStop(.33,rgba(secondary,.045));
         haze.addColorStop(.63,rgba(primary,.008)); haze.addColorStop(1,rgba(primary,.14));
+        if(s.modeId==='undertow'){
+          // Gradients are in reusable unit coordinates. Slow position and opacity
+          // changes use a transform; no animated full-canvas filter or blur.
+          clouds=[primary,secondary].map(ink=>{
+            const g=c.createRadialGradient(0,0,0,0,0,1);
+            g.addColorStop(0,rgba(ink,.17));g.addColorStop(.52,rgba(ink,.055));
+            g.addColorStop(1,rgba(ink,0));return g;
+          });
+        }
         gradKey=key;
       }
-      c.fillStyle=grad;c.fillRect(0,0,W,H); c.fillStyle=haze;c.fillRect(0,0,W,H);
+      // Cover the rounded backing surface exactly at fractional device scales.
+      c.fillStyle=grad;c.fillRect(0,0,Math.max(W,Math.ceil(W*dpr)/dpr),Math.max(H,Math.ceil(H*dpr)/dpr));
+      c.fillStyle=haze;c.fillRect(0,0,W,H);
+      // Timbral companions below the playfield. Accents are local low-contrast
+      // highlights; never apply brightness pulses to the scene or the walls.
+      if(s.modeId==='undertow'){
+        for(let i=0;i<2;i++){
+          const x=W*(i?.84:.19)+(reduced?0:(i?1:-1)*W*.10*(a0-.5));
+          const y=H*(i?.77:.26)+(reduced?0:H*.09*(a2-.5));
+          c.save();c.translate(x,y);c.scale(W*(i?.77:.67),H*(i?.42:.43));c.rotate(i?.32:-.24);
+          c.globalAlpha=reduced?.42:.35+.40*(i?a1:a0);
+          c.fillStyle=clouds[i];c.fillRect(-1,-1,2,2);c.restore();
+        }
+      } else if(s.modeId==='breakline'){
+        c.save();c.lineWidth=1;
+        for(let i=0;i<surfaceHatch.length;i++){
+          const [a,b]=surfaceHatch[i], alt=i===1, x=alt?b:a;
+          c.strokeStyle=rgba(alt?secondary:primary,.07+.08*(i===0?a0:alt?a1:a2));
+          c.beginPath();c.moveTo(x*W,0);c.lineTo(x*W+(alt?-1:1)*W*.48,H);c.stroke();
+        }
+        c.restore();
+      } else if(s.modeId==='prism'){
+        // Broad facets stay in the peripheral frame, beyond the brightest rails.
+        for(let i=0;i<facets.length;i++){
+          const points=facets[i];c.beginPath();c.moveTo(points[0][0]*W,points[0][1]*H);
+          for(let j=1;j<points.length;j++)c.lineTo(points[j][0]*W,points[j][1]*H);
+          c.closePath();c.fillStyle=rgba(i%2?secondary:primary,.026+.041*(i===0?a0:i===2?a1:a2));c.fill();
+        }
+      }
       // Fixed star plate. Sub-pixel static dither, not moving particle noise around the gap.
       c.fillStyle=rgba(primary,.24);
       for(const [x,y,z] of stars){if(z<.42)continue;const d=z>.86?1.4:.8;c.fillRect(x*W,y*H,d,d);}
@@ -160,8 +245,26 @@
       // Central record spindle, cut-outs and asymmetric logo form a stable fixation point.
       c.beginPath();arc(.53,whole,true);c.closePath();c.fillStyle='rgb('+ink+')';c.fill();
       line(.53,whole,rgba(primary,.39),1.1);
-      const groove=.42+(s.reducedMotion?0:.012*breath);
-      for(const points of grooves)line(groove,points,rgba(secondary,.62),1.2);
+      if(s.modeId==='undertow'){
+        for(let i=0;i<grooves.length;i++){
+          const swell=i%2?a0:a1;
+          line(.41+.018*swell,grooves[i],rgba(i%2?primary:secondary,.43+.15*swell),1.2);
+        }
+      } else if(s.modeId==='breakline'){
+        for(let i=0;i<grooves.length;i++){
+          const accent=i%3===0?a0:i%3===1?a1:a2;
+          line(.42,grooves[i],rgba(i%2?secondary:primary,.39+.26*accent),1.2+.22*accent);
+        }
+      } else if(s.modeId==='prism'){
+        for(let i=0;i<grooves.length;i++){
+          // At eighth-note offsets 0, 3 and 6, this accents three segment pairs: 3+3+2.
+          const accent=i<2?a0:i<4?a1:a2;
+          line(.42,grooves[i],rgba(i%2?secondary:primary,.40+.27*accent),1.22+.24*accent);
+        }
+      } else {
+        const groove=.42+(s.reducedMotion?0:.012*breath);
+        for(const points of grooves)line(groove,points,rgba(secondary,.62),1.2);
+      }
       c.save();c.rotate(-camera-.24);
       c.strokeStyle=rgba(primary,.87);c.lineWidth=Math.max(1.1,R*.024);c.lineJoin='round';
       c.beginPath();c.moveTo(-.19*R,.1*R);c.lineTo(-.085*R,-.105*R);c.lineTo(.015*R,.098*R);

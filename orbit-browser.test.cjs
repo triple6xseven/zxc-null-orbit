@@ -39,7 +39,7 @@ const fs=require('node:fs/promises'), path=require('node:path'), http=require('n
  const state=async()=> p.getAttribute('body','data-state');
  const t=async()=>parseFloat(await p.innerText('#elapsed'));
  await p.goto(url);assert.equal(await state(),'menu');
- assert.match(await p.innerText('#buildStatus'), /04\.1.*Ещё не запускал/);await assertIdle();
+ assert.match(await p.innerText('#buildStatus'), /04\.2.*Ещё не запускал/);await assertIdle();
  const beforeResize=await frames();
  await p.setViewportSize({width:dev.w-4,height:dev.h});
  await p.waitForFunction(count=>window.orbitFrames>count,beforeResize);
@@ -47,8 +47,19 @@ const fs=require('node:fs/promises'), path=require('node:path'), http=require('n
  await assertIdle();
  const menuRect=await p.evaluate(()=>{const s=document.querySelector('#start').getBoundingClientRect();return [document.documentElement.scrollWidth,innerWidth,s.width,s.height,s.top,s.bottom,innerHeight]});
  assert(menuRect[0]<=menuRect[1]+1,'no horizontal overflow '+menuRect);
- const modes=p.locator('[data-mode]');assert.equal(await modes.count(),7);
- for(const id of ['pulse','rift','minute','daily','overdrive','singularity','collapse']){const b=p.locator('[data-mode="'+id+'"]');await b.click();assert.equal(await b.getAttribute('aria-pressed'),'true');}
+ const modes=p.locator('[data-mode]');assert.equal(await modes.count(),10);
+ for(const [group, ids] of Object.entries({signal:['undertow','breakline','prism'],trial:['minute','daily'],arcade:['pulse','rift','overdrive','singularity','collapse']})){
+  await p.locator('[data-collection="'+group+'"]').click();
+  for(const id of ids){
+   const b=p.locator('[data-mode="'+id+'"]');await b.click();assert.equal(await b.getAttribute('aria-pressed'),'true');
+   const newScores={undertow:'Tidal Memory',breakline:'Split Current',prism:'Chromatic Sky'};
+   if(newScores[id])assert.equal(await p.innerText('#trackTitle'),newScores[id]);
+  }
+ }
+ const preview=p.locator('#previewTrack');
+ await preview.click();assert.equal(await preview.getAttribute('aria-pressed'),'true');
+ assert.match(await p.innerText('#buildStatus'),/Ещё не запускал/);
+ await preview.click();assert.equal(await preview.getAttribute('aria-pressed'),'false');
  if(out)await p.screenshot({path:path.join(out,'menu-'+dev.name+'.png')});
  const mute=p.locator('#sound'), initial=await mute.getAttribute('aria-pressed');await mute.click();assert.notEqual(await mute.getAttribute('aria-pressed'),initial);await mute.click();assert.equal(await mute.getAttribute('aria-pressed'),initial);
  await p.locator('#start').click();await p.waitForFunction(()=>document.body.dataset.state==='playing'&&parseFloat(document.querySelector('#elapsed').textContent)>0.1);
@@ -58,21 +69,21 @@ const fs=require('node:fs/promises'), path=require('node:path'), http=require('n
   await s.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
   await p.waitForFunction(()=>!document.querySelector('[data-turn="1"]').classList.contains('is-held'));await s.detach();
  }else {await p.keyboard.down('ArrowLeft');await p.waitForFunction(()=>document.querySelector('[data-turn="-1"]').classList.contains('is-held'));await p.keyboard.up('ArrowLeft');await p.waitForFunction(()=>!document.querySelector('[data-turn="-1"]').classList.contains('is-held'));}
- if(out)await p.screenshot({path:path.join(out,'play-'+dev.name+'.png')});
  await p.locator('#pause').click();assert.equal(await state(),'paused');const frozen=await t();await assertIdle();assert.equal(await t(),frozen);
+ if(out)await p.screenshot({path:path.join(out,'paused-'+dev.name+'.png')});
  await p.locator('#start').click();await p.waitForFunction(v=>document.body.dataset.state==='playing'&&parseFloat(document.querySelector('#elapsed').textContent)>v+.06,frozen);
  if(!dev.touch){await p.keyboard.press('Escape');assert.equal(await state(),'paused');await p.locator('#start').click();
  // An unattended run must complete as a loss; the HUD record survives refresh.
  await p.waitForFunction(()=>document.body.dataset.state==='over',null,{timeout:35000});
  const best=Number(await p.innerText('#best'));assert(best>0);
  await p.locator('#restart').click();assert.equal(await state(),'playing');
- await p.reload();assert.equal(await state(),'menu');assert.match(await p.innerText('#buildStatus'), /04\.1.*Уже играл/);assert.equal(Number(await p.innerText('#best')),best);assert.equal(await p.locator('[data-mode="collapse"]').getAttribute('aria-pressed'),'true');
- await p.route('**/orbit-version.json', route=>route.fulfill({json:{build:'04.2'}}));
+ await p.reload();assert.equal(await state(),'menu');assert.match(await p.innerText('#buildStatus'), /04\.2.*Уже играл/);assert.equal(Number(await p.innerText('#best')),best);assert.equal(await p.locator('[data-mode="collapse"]').getAttribute('aria-pressed'),'true');
+ await p.route('**/orbit-version.json', route=>route.fulfill({json:{build:'04.3'}}));
  await p.reload();
  await p.waitForFunction(()=>!document.querySelector('#buildUpdate').hidden);
- assert.match(await p.getAttribute('#buildUpdate','href'), /v=04\.2/);
+ assert.match(await p.getAttribute('#buildUpdate','href'), /v=04\.3/);
  }
- assert.deepEqual(errors,[]);console.log('PASS',dev.name,'layout, idle redraw only on resize, 7 modes, mute, real steering press/release, pause/freeze/resume'+(!dev.touch?', loss/retry + record persisted':''));
+ assert.deepEqual(errors,[]);console.log('PASS',dev.name,'layout, idle redraw only on resize, 10 modes, menu preview, mute, real steering press/release, pause/freeze/resume'+(!dev.touch?', loss/retry + record persisted':''));
  }catch(e){failures.push(dev.name+': '+e.message);console.error('FAIL',dev.name,e.message)}finally{await c.close()}
  }
  assert.deepEqual(failures,[]);

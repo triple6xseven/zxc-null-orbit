@@ -5,12 +5,20 @@
   const arena = $('#arena'), start = $('#start'), pauseButton = $('#pause'), restart = $('#restart'), sound = $('#sound');
   const elapsedOut = $('#elapsed'), bestOut = $('#best'), phaseOut = $('#phase'), statusOut = $('#status');
   const modeTitle = $('#modeTitle');
-  const buildStatus = $('#buildStatus'), buildUpdate = $('#buildUpdate'), build='04.1';
+  const buildStatus = $('#buildStatus'), buildUpdate = $('#buildUpdate'), build='04.2';
+  const trackTitle=$('#trackTitle'), modeInfo=$('#modeInfo'), previewButton=$('#previewTrack');
+  const collections=[...document.querySelectorAll('[data-collection]')];
+  const groups=[...document.querySelectorAll('[data-mode-set]')];
+  const courses={
+    signal:['undertow','breakline','prism'],arcade:['pulse','rift','collapse','overdrive','singularity'],
+    trial:['minute','daily']
+  };
+  const lastCourse=Object.create(null);
   const tabs = [...document.querySelectorAll('[data-mode]')];
   const pads = [...document.querySelectorAll('[data-turn]')];
   const render = window.OrbitRender.create(arena, scheduleFrame);
   const synth = window.OrbitAudio.create();
-  const labels = {pulse:'Импульс',rift:'Разлом',collapse:'Коллапс',minute:'60 секунд',daily:'Забег дня',overdrive:'Форсаж',singularity:'Сингулярность'};
+  const labels = {pulse:'Импульс',rift:'Разлом',collapse:'Коллапс',minute:'60 секунд',daily:'Забег дня',overdrive:'Форсаж',singularity:'Сингулярность',undertow:'Глубина',breakline:'Сбой',prism:'Призма'};
   const stageLabels = ['Вход', 'Разгон', 'Перехват', 'Предел', 'Резонанс'];
   const stateText = {menu:'Выбери режим',playing:'На орбите',paused:'Пауза',over:'Сигнал потерян',won:'Орбита пройдена'};
   const step = 1 / 240, tau = Math.PI * 2;
@@ -24,7 +32,16 @@
   const write = (key, value) => { try { localStorage.setItem('null-orbit/v3/' + key, String(value)); } catch {} };
   const dayNow = () => new Date().toISOString().slice(0, 10);
   const randomSeed = () => Math.floor(Math.random() * 4294967296) >>> 0;
-  let modeId = Object.hasOwn(E.modes, read('selected')) ? read('selected') : 'pulse';
+  const notes={
+    undertow:'Длинные дуги, паузы и мягкие развороты.',
+    breakline:'Синкопы, короткие серии и смена направления.',
+    prism:'Акценты 3+3+2 и асимметричная камера.',
+    pulse:'Мягкий разгон.',rift:'Быстрые смены проходов.',collapse:'Плотные серии.',
+    overdrive:'Узкие проходы и жёсткий темп.',singularity:'Быстрее всех.',minute:'Держись 60 секунд.',daily:'Общая трасса на день по UTC.'
+  };
+  const savedMode=read('selected');
+  let modeId = Object.hasOwn(E.modes, savedMode) ? savedMode : 'undertow';
+  let previewing=false, previewToken=0;
   let muted = read('muted') === 'true';
   let status = 'menu', elapsed = 0, angle = -Math.PI / 2, accumulator = 0, last = null, day = dayNow(), seed = randomSeed();
   let generator, pending, rings = [], hudClock = -1;
@@ -117,10 +134,33 @@
     if (soundLabel) soundLabel.textContent = muted ? 'Звук выкл.' : 'Звук вкл.';
     synth.setMuted(muted);
   }
+  function updatePreview() {
+    previewButton.setAttribute('aria-pressed',String(previewing));
+    previewButton.setAttribute('aria-label',previewing?'Остановить музыку':'Послушать музыку');
+    previewButton.querySelector('span').textContent=previewing?'Стоп':'Трек';
+  }
+  function stopPreview() {
+    ++previewToken;
+    if(previewing) synth.stop();
+    previewing=false;
+    updatePreview();
+  }
+  function listen() {
+    if(status!=='menu')return;
+    if(previewing){stopPreview();return;}
+    if(muted){muted=false;write('muted',false);soundUI();}
+    const token=++previewToken;
+    previewing=true;updatePreview();
+    // Four bars in, so preview exposes the groove rather than only the intro.
+    synth.start(modeId,mode().bpm,16*60/mode().bpm).then(ok=>{
+      if(!ok && token===previewToken)stopPreview();
+    }).catch(()=>{if(token===previewToken)stopPreview();});
+  }
   function requestMusic() {
     if (!muted) synth.start(modeId, mode().bpm, elapsed).catch(() => {});
   }
   function launch(retry = false) {
+    stopPreview();
     const resume = status === 'paused' && !retry;
     if (!resume) {
       synth.stop();
@@ -148,7 +188,14 @@
   }
   function select(id) {
     if (!Object.hasOwn(E.modes, id) || status === 'playing') return;
+    stopPreview();
     modeId = id;
+    const group=Object.keys(courses).find(key=>courses[key].includes(id));
+    lastCourse[group]=id;
+    for(const node of groups) node.hidden=node.dataset.modeSet!==group;
+    for(const button of collections) button.setAttribute('aria-pressed',String(button.dataset.collection===group));
+    trackTitle.textContent=window.OrbitAudio.trackName(id);
+    modeInfo.textContent=notes[id];
     write('selected', id);
     synth.stop();
     for (const tab of tabs) tab.setAttribute('aria-pressed', String(tab.dataset.mode === id));
@@ -205,7 +252,13 @@
   sound.addEventListener('click', () => {
     muted = !muted; write('muted', muted); soundUI();
     if (status === 'playing') { if (muted) synth.pause(); else requestMusic(); }
+    else if(muted) stopPreview();
   });
+  previewButton.addEventListener('click',listen);
+  collections.forEach(button=>button.addEventListener('click',()=>{
+    const group=button.dataset.collection;
+    if(button.getAttribute('aria-pressed')!=='true')select(lastCourse[group]||courses[group][0]);
+  }));
   tabs.forEach((tab) => tab.addEventListener('click', () => select(tab.dataset.mode)));
   const actionKeys = new Map([['ArrowLeft',-1],['ArrowRight',1],['KeyA',-1],['KeyD',1]]);
   window.addEventListener('keydown', (event) => {
@@ -239,8 +292,8 @@
     const box = arena.getBoundingClientRect();
     return event.clientX < box.left + box.width / 2 ? -1 : 1;
   });
-  document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); else checkBuild(); });
-  window.addEventListener('blur', () => { if (status === 'playing') pause(); else clearInput(); });
+  document.addEventListener('visibilitychange', () => { if (document.hidden) { if(status==='playing')pause(); else stopPreview(); } else checkBuild(); });
+  window.addEventListener('blur', () => { if (status === 'playing') pause(); else { clearInput(); stopPreview(); } });
   if (motion.addEventListener) motion.addEventListener('change', scheduleFrame);
   else motion.addListener?.(scheduleFrame);
   soundUI();

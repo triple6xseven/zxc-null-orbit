@@ -15,7 +15,10 @@
     daily: conf(154, 45, 4, 2, 1.68, 1.04, 1.21, 1.96, 42, 0.32),
     minute: conf(150, 60, 4, 1.75, 1.7, 1.01, 1.20, 2.00, 57, 0.34),
     overdrive: conf(202, Infinity, 2.75, 1.5, 1.34, .77, 1.76, 2.84, 48, .72),
-    singularity: conf(218, Infinity, 2.50, 1.25, 1.23, .69, 1.92, 3.22, 38, .92)
+    singularity: conf(218, Infinity, 2.50, 1.25, 1.23, .69, 1.92, 3.22, 38, .92),
+    undertow: conf(128, Infinity, 4.25, 2.50, 1.93, 1.23, 1.14, 1.85, 72, .53),
+    breakline: conf(158, Infinity, 3.50, 1.75, 1.63, .91, 1.32, 2.30, 58, .54),
+    prism: conf(176, Infinity, 4, 8/3, 1.51, .84, 1.49, 2.51, 52, .58)
   });
   const lerp = (a,b,t) => a+(b-a)*t;
   function wrap(a) { return a - TAU * Math.floor((a + Math.PI) / TAU); }
@@ -39,9 +42,28 @@
     const p = profile(mode), x = Math.max(0, Math.min(1, (t - 4) / p.ramp));
     return x*x*(3-2*x);
   }
-  // Absolute visual rotation only. No discontinuous sign flip, no physics moving underneath the player.
+  function smoothRange(x, a, b) {
+    const s = Math.max(0, Math.min(1, (x-a)/(b-a)));
+    return s*s*(3-2*s);
+  }
+  // Existing levels use their original absolute camera; new themes add their own authored motion.
   function camera(mode,t) {
     const p = profile(mode);
+    if (mode === 'undertow') {
+      const beat=t*p.bpm/60;
+      return .039*t+p.drift*(1.12*Math.sin(beat*TAU/24)+.34*Math.sin(beat*TAU/42));
+    }
+    if (mode === 'breakline') {
+      const beat=t*p.bpm/60;
+      return .062*t+p.drift*(.92*Math.sin(beat*TAU/16)+.31*Math.sin(beat*TAU/7));
+    }
+    if (mode === 'prism') {
+      const beat=t*p.bpm/60, x=beat%8;
+      // Asymmetric eased steps on the 3+3+2 phrase. Values and slopes close at beat 8.
+      const rise=smoothRange(x,.16,1.26), cut=smoothRange(x,3.05,4.35), close=smoothRange(x,6.12,7.46);
+      return .064*t + p.drift*(.44*rise-.98*cut+.54*close+
+        .52*Math.sin(beat*TAU/32));
+    }
     const base=1.3*Math.sin(t*.184)+.47*Math.sin(t*.107)+.095*t;
     const aggressive=mode==='overdrive'||mode==='singularity';
     const beat=t*p.bpm/60;
@@ -63,8 +85,72 @@
     [1,1,1,2,-1,-1,-2,-1], [2,0,-2,-1,1,2,0,-2],
     [2,-2,1,-2,1,2,-1,2], [-2,-1,2,1,1,-2,1,-1]
   ];
+  // Rhythm is in beats between gates; turns are in sixths of a circle. Rhythm slots
+  // follow the transition out of a phrase, so the very first wall is always centered.
+  const choreography = Object.freeze({
+    undertow: {
+      early:[4.25,4,4,3.75,5.25,4,4,5.5],
+      late:[3,2.25,2.25,2.50,4,2.25,2.25,4.50],
+      turns:[
+        [.88,.95,1.02,1.1,0,-1.5,-1.1,0],
+        [.76,1.05,1.12,.89,0,-1.38,-1.18,0],
+        [1.01,1.07,.91,.94,0,-1.65,-1.03,0]
+      ], margin:.23
+    },
+    breakline: {
+      early:[4.25,2.5,3.5,2.5,4.5,2.5,2.75,4.5],
+      late:[3.25,1.25,1.75,1.25,3,1.25,1.5,3],
+      turns:[
+        [2,-1,1,-1,-2,1,-1,2.2],
+        [1.7,-1,1,-1,-2.1,1,-1,2.15],
+        [-2.2,1,-1,1,1.9,-1,1,-2.25]
+      ], margin:.18
+    },
+    prism: {
+      early:[4,4,3],
+      late:[3,3,2],
+      turns:[
+        [1.9,-1.72,.56], [-1.76,1.88,.70], [1.82,1.65,-.66], [-1.72,-1.93,.62]
+      ], margin:.20
+    }
+  });
+  function authoredCourse(mode, p, chart, seed) {
+    const random=randomFor(seed), beat=60/p.bpm, phraseSize=chart.late.length;
+    let last=null, i=0, pick=-1, direction=1, quantError=0;
+    // A common downbeat aligns audio, camera and the 3+3+2 geometry without a music callback.
+    const arrivalBeat=mode==='prism' ? 8 : Math.ceil(3/beat);
+    function next() {
+      const slot=(i+phraseSize-1)%phraseSize;
+      if (i===1 || (i>1 && slot===0)) {
+        let nextPick=Math.floor(random()*chart.turns.length);
+        if (nextPick===pick) nextPick=(nextPick+1)%chart.turns.length;
+        pick=nextPick; direction=random()<.5 ? -1 : 1;
+      }
+      const prevD=phase(mode,last ? last.time : 0);
+      const ideal=lerp(chart.early[slot],chart.late[slot],prevD)+quantError;
+      const beats=Math.round(ideal*4)/4;
+      if (last) quantError=ideal-beats;
+      const time= last ? last.time+beats*beat : arrivalBeat*beat;
+      const d=phase(mode,time);
+      const ring={index:i,time,angle:0,gap:lerp(p.wide,p.narrow,d),speed:lerp(p.low,p.high,d),thickness:lerp(.20,.27,d)};
+      if (last) {
+        const free=time-halfWindow(ring)-(last.time+halfWindow(last));
+        // Stay centered for the full danger period, reserve reaction time, then turn
+        // at no more than 86% of input speed. Long movements are placed on long beats.
+        const cap=Math.max(0,(free-chart.margin)*turnSpeed*.86);
+        const turn=chart.turns[pick][slot]*direction*Math.PI/3;
+        ring.angle=wrap(last.angle+Math.sign(turn)*Math.min(cap,Math.abs(turn)));
+      }
+      last=ring; i++; return ring;
+    }
+    return Object.freeze({next,mode,seed:seed32(seed)});
+  }
   function create(mode, seed) {
-    const p=profile(mode), random=randomFor(seed), beat=60/p.bpm;
+    const p=profile(mode);
+    if (Object.prototype.hasOwnProperty.call(choreography, mode)) {
+      return authoredCourse(mode,p,choreography[mode],seed);
+    }
+    const random=randomFor(seed), beat=60/p.bpm;
     const rush=mode==='overdrive'||mode==='singularity';
     let last=null, i=0, phrase=phrases[0], direction=1, lastPhrase=-1, quantError=0;
     function next() {
