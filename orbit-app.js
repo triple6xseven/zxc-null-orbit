@@ -7,7 +7,7 @@
   const modeTitle = $('#modeTitle');
   const tabs = [...document.querySelectorAll('[data-mode]')];
   const pads = [...document.querySelectorAll('[data-turn]')];
-  const render = window.OrbitRender.create(arena);
+  const render = window.OrbitRender.create(arena, scheduleFrame);
   const synth = window.OrbitAudio.create();
   const labels = {pulse:'Импульс',rift:'Разлом',collapse:'Коллапс',minute:'60 секунд',daily:'Забег дня'};
   const stageLabels = ['Вход', 'Разгон', 'Перехват', 'Предел', 'Резонанс'];
@@ -27,7 +27,7 @@
   let muted = read('muted') === 'true';
   let status = 'menu', elapsed = 0, angle = -Math.PI / 2, accumulator = 0, last = null, day = dayNow(), seed = randomSeed();
   let generator, pending, rings = [], hudClock = -1;
-  let lastDir = 0;
+  let lastDir = 0, scheduled = false;
   const keys = new Map(), pointers = new Map();
   const mode = () => E.modes[modeId];
   const bestKey = () => modeId === 'daily' ? 'best/daily/' + day : 'best/' + modeId;
@@ -85,6 +85,7 @@
     if (startLabel) startLabel.textContent = label;
     else if (start.childElementCount === 0) start.textContent = label;
     start.setAttribute('aria-label', label);
+    scheduleFrame();
   }
   function soundUI() {
     sound.setAttribute('aria-pressed', String(!muted));
@@ -142,7 +143,13 @@
     }
     if (elapsed >= mode().goal) finish(true);
   }
+  function scheduleFrame() {
+    if (scheduled) return;
+    scheduled = true;
+    requestAnimationFrame(frame);
+  }
   function frame(now) {
+    scheduled = false;
     if (status === 'playing') {
       if (last !== null) {
         const amount = (now - last) / 1000;
@@ -162,7 +169,7 @@
     }
     const beat = elapsed * mode().bpm / 60;
     render.draw({rings:status === 'menu' ? attract : rings,elapsed,angle,camera:motion.matches ? 0 : E.camera(modeId,elapsed),playerRadius:1,phase:getPhase(),beat,modeId,status,reducedMotion:motion.matches});
-    requestAnimationFrame(frame);
+    if (status === 'playing') scheduleFrame();
   }
   start.addEventListener('click', () => launch());
   restart.addEventListener('click', () => launch(true));
@@ -206,7 +213,8 @@
   });
   document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
   window.addEventListener('blur', () => { if (status === 'playing') pause(); else clearInput(); });
+  if (motion.addEventListener) motion.addEventListener('change', scheduleFrame);
+  else motion.addListener?.(scheduleFrame);
   soundUI();
   select(modeId);
-  requestAnimationFrame(frame);
 })();

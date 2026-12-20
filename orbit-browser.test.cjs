@@ -21,11 +21,29 @@ const fs=require('node:fs/promises'), path=require('node:path'), http=require('n
  for(const dev of [{name:'desktop',w:1280,h:800,touch:false},{name:'portrait',w:414,h:896,touch:true},{name:'compact-landscape',w:812,h:375,touch:true}]){
  const c=await browser.newContext({viewport:{width:dev.w,height:dev.h},hasTouch:dev.touch,isMobile:dev.touch, deviceScaleFactor:1});
  try {const p=await c.newPage();p.setDefaultTimeout(4000);
+ await p.addInitScript(()=>{
+   const raf=window.requestAnimationFrame.bind(window);
+   window.orbitFrames=0;
+   window.requestAnimationFrame=callback=>raf(now=>{window.orbitFrames++;callback(now);});
+ });
+ const frames=()=>p.evaluate(()=>window.orbitFrames);
+ const assertIdle=async ()=>{
+   await p.waitForTimeout(100);
+   const count=await frames();
+   assert(count>0,'initial canvas frame');
+   await p.waitForTimeout(160);
+   assert.equal(await frames(),count,'static state must not repaint');
+ };
  const errors=[];p.on('pageerror',e=>errors.push(String(e)));p.on('console',m=>{if(m.type()==='error')errors.push(m.text())});
  p.on('response',r=>{if(r.status()>=400)errors.push('HTTP '+r.status()+' '+r.url())});
  const state=async()=> p.getAttribute('body','data-state');
  const t=async()=>parseFloat(await p.innerText('#elapsed'));
- await p.goto(url);assert.equal(await state(),'menu');
+ await p.goto(url);assert.equal(await state(),'menu');await assertIdle();
+ const beforeResize=await frames();
+ await p.setViewportSize({width:dev.w-4,height:dev.h});
+ await p.waitForFunction(count=>window.orbitFrames>count,beforeResize);
+ await p.setViewportSize({width:dev.w,height:dev.h});
+ await assertIdle();
  const menuRect=await p.evaluate(()=>{const s=document.querySelector('#start').getBoundingClientRect();return [document.documentElement.scrollWidth,innerWidth,s.width,s.height,s.top,s.bottom,innerHeight]});
  assert(menuRect[0]<=menuRect[1]+1,'no horizontal overflow '+menuRect);
  const modes=p.locator('[data-mode]');assert.equal(await modes.count(),5);
@@ -40,7 +58,7 @@ const fs=require('node:fs/promises'), path=require('node:path'), http=require('n
   await p.waitForFunction(()=>!document.querySelector('[data-turn="1"]').classList.contains('is-held'));await s.detach();
  }else {await p.keyboard.down('ArrowLeft');await p.waitForFunction(()=>document.querySelector('[data-turn="-1"]').classList.contains('is-held'));await p.keyboard.up('ArrowLeft');await p.waitForFunction(()=>!document.querySelector('[data-turn="-1"]').classList.contains('is-held'));}
  if(out)await p.screenshot({path:path.join(out,'play-'+dev.name+'.png')});
- await p.locator('#pause').click();assert.equal(await state(),'paused');const frozen=await t();await p.waitForTimeout(170);assert.equal(await t(),frozen);
+ await p.locator('#pause').click();assert.equal(await state(),'paused');const frozen=await t();await assertIdle();assert.equal(await t(),frozen);
  await p.locator('#start').click();await p.waitForFunction(v=>document.body.dataset.state==='playing'&&parseFloat(document.querySelector('#elapsed').textContent)>v+.06,frozen);
  if(!dev.touch){await p.keyboard.press('Escape');assert.equal(await state(),'paused');await p.locator('#start').click();
  // An unattended run must complete as a loss; the HUD record survives refresh.
@@ -49,7 +67,7 @@ const fs=require('node:fs/promises'), path=require('node:path'), http=require('n
  await p.locator('#restart').click();assert.equal(await state(),'playing');
  await p.reload();assert.equal(await state(),'menu');assert.equal(Number(await p.innerText('#best')),best);assert.equal(await p.locator('[data-mode="collapse"]').getAttribute('aria-pressed'),'true');
  }
- assert.deepEqual(errors,[]);console.log('PASS',dev.name,'layout, 5 modes, mute, real steering press/release, pause/freeze/resume'+(!dev.touch?', loss/retry + record persisted':''));
+ assert.deepEqual(errors,[]);console.log('PASS',dev.name,'layout, idle redraw only on resize, 5 modes, mute, real steering press/release, pause/freeze/resume'+(!dev.touch?', loss/retry + record persisted':''));
  }catch(e){failures.push(dev.name+': '+e.message);console.error('FAIL',dev.name,e.message)}finally{await c.close()}
  }
  assert.deepEqual(failures,[]);

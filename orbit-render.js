@@ -25,11 +25,42 @@
     const wave=((a+Math.PI*24+SIDE/2)%SIDE+SIDE)%SIDE-SIDE/2;
     return .24+.76*APOTHEM/Math.cos(wave);
   }
-  function create(canvas) {
+  // Geometry is immutable for a given angular interval. Radius changes per
+  // frame, so only scale these preprojected points at submission time.
+  function projectArc(a,b) {
+    const points=[], n=Math.max(1,Math.ceil(Math.abs(b-a)/.10)), dir=b>a?1:-1;
+    function put(q) { const ray=hexRay(q); points.push(Math.cos(q)*ray,Math.sin(q)*ray); }
+    put(a);
+    for(let i=1;i<=n;i++){
+      const prev=a+(b-a)*(i-1)/n,next=a+(b-a)*i/n;
+      const j=dir>0?Math.floor((prev-SIDE/2)/SIDE)+1:Math.ceil((prev-SIDE/2)/SIDE)-1, corner=j*SIDE+SIDE/2;
+      if(dir>0?corner<next && corner>prev:corner>next && corner<prev)put(corner);
+      put(next);
+    }
+    return points;
+  }
+  const whole=projectArc(0,TAU);
+  const grooves=Array.from({length:6},(_,i)=>projectArc(i*SIDE+.08,(i+1)*SIDE-.16));
+  const iris=Array.from({length:6},(_,i)=>{
+    const a=SIDE*(i+.5),b=a+SIDE;
+    return {start:[Math.cos(a),Math.sin(a)],end:[Math.cos(b),Math.sin(b)],ray:hexRay(a)};
+  });
+  const marks=Array.from({length:36},(_,i)=>{
+    const a=i*TAU/36;
+    return {dir:[Math.cos(a),Math.sin(a)],ray:hexRay(a)};
+  });
+  function wallGeometry(ring) {
+    const a=ring.angle+ring.gap*.5,b=ring.angle+TAU-ring.gap*.5;
+    const end=Math.min(.18,(b-a)*.04);
+    return {forward:projectArc(a,b),reverse:projectArc(b,a),
+      glints:[projectArc(a+.035,a+end),projectArc(b-end,b-.035)],
+      tips:[a,b].map(q=>({dir:[Math.cos(q),Math.sin(q)],ray:hexRay(q)}))};
+  }
+  function create(canvas,onInvalidate=()=>{}) {
     const c=canvas.getContext('2d',{alpha:false});
     if(!c) throw new Error('Canvas 2D unavailable');
     let W=1,H=1,dpr=1,R=1,cx=0,cy=0,viewportDirty=true;
-    const mark=()=>{viewportDirty=true;};
+    const mark=()=>{viewportDirty=true;onInvalidate();};
     const ro=typeof ResizeObserver==='function'?new ResizeObserver(mark):null;
     if(ro) ro.observe(canvas);
     if(root.addEventListener)root.addEventListener('resize',mark,{passive:true});
@@ -46,6 +77,7 @@
       return [h(i*2),h(i*3+100),h(i+99)];
     });
     let grad=null,haze=null,gradKey='';
+    const geometry=new WeakMap();
     function draw(s) {
       if(viewportDirty)size();
       c.setTransform(dpr,0,0,dpr,0,0);
@@ -53,7 +85,7 @@
       const [ink,primary,secondary,ship]=colorAt(time,s.modeId);
       const phaseBeat=Number.isFinite(s.beat)?((s.beat%1)+1)%1:0;
       const breath=s.reducedMotion?0:(1-smooth(0,.66,phaseBeat));
-      const key=[ink,primary,W,H].join('|');
+      const key=[ink,primary,secondary,W,H].join('|');
       if(gradKey!==key || !grad){
         grad=c.createRadialGradient(cx,cy,0,cx,cy,Math.max(R*3.7,Math.hypot(W,H)*.52));
         grad.addColorStop(0,'rgb('+ink+')');grad.addColorStop(.58,'rgb('+ink+')');
@@ -68,36 +100,34 @@
       c.fillStyle=rgba(primary,.24);
       for(const [x,y,z] of stars){if(z<.42)continue;const d=z>.86?1.4:.8;c.fillRect(x*W,y*H,d,d);}
       c.save();c.translate(cx,cy);c.rotate(camera);
-      // Append a warped orbit segment. Explicit samples at every hex vertex keep large edges planar.
-      function arc(radius,a,b,move){
-        const n=Math.max(1,Math.ceil(Math.abs(b-a)/.10)), dir=b>a?1:-1;
-        const put=(q,first)=>{const r=radius*hexRay(q)*R; const x=Math.cos(q)*r,y=Math.sin(q)*r;
-          if(first)c.moveTo(x,y);else c.lineTo(x,y);};
-        put(a,move);
-        for(let i=1;i<=n;i++){
-          const prev=a+(b-a)*(i-1)/n, next=a+(b-a)*i/n;
-          const j=dir>0?Math.floor((prev-SIDE/2)/SIDE)+1:Math.ceil((prev-SIDE/2)/SIDE)-1;
-          const corner=j*SIDE+SIDE/2;
-          if(dir>0?corner<next && corner>prev:corner>next && corner<prev)put(corner,false);
-          put(next,false);
-        }
+      function arc(radius,points,move){
+        const scale=radius*R,x=points[0]*scale,y=points[1]*scale;
+        if(move)c.moveTo(x,y);else c.lineTo(x,y);
+        for(let i=2;i<points.length;i+=2)c.lineTo(points[i]*scale,points[i+1]*scale);
       }
-      function line(radius,a,b,color,width){c.beginPath();arc(radius,a,b,true);c.strokeStyle=color;c.lineWidth=width;c.stroke();}
-      function dotAt(radius,a,len,w,color) {
-        const d=radius*R*hexRay(a), x=Math.cos(a),y=Math.sin(a);
+      function line(radius,points,color,width){
+        c.beginPath();arc(radius,points,true);c.strokeStyle=color;c.lineWidth=width;c.stroke();
+      }
+      function dotAt(radius,dir,ray,len,w,color) {
+        const d=radius*R*ray,[x,y]=dir;
         c.beginPath();c.moveTo(d*x,d*y);c.lineTo((d+len)*x,(d+len)*y);
         c.lineWidth=w;c.strokeStyle=color;c.stroke();
       }
       // Stationary instrument grid; low contrast keeps openings legible regardless of skin.
       const outerD=Math.hypot(W,H);
       // A low-contrast off-axis silk-screen iris, never mistaken for a wall.
-      for(let i=0;i<6;i++){const a=SIDE*(i+.5),b=a+SIDE;
-        if(i%2===0){c.beginPath();c.moveTo(0,0);c.lineTo(outerD*Math.cos(a),outerD*Math.sin(a));
-          c.lineTo(outerD*Math.cos(b),outerD*Math.sin(b));c.closePath();c.fillStyle=rgba(primary,.022);c.fill();}
-        dotAt(.52,a,outerD,.7,rgba(primary,.11));}
-      for(const radius of [1.73,2.48,3.38,4.52])line(radius,0,TAU,rgba(secondary,.089),.8);
-      line(1,0,TAU,rgba(primary,.39),1.1);
-      for(let i=0;i<36;i++)dotAt(1.035,i*TAU/36,i%3===0?3.5:1.6,.9,rgba(primary,i%3===0?.37:.16));
+      for(let i=0;i<iris.length;i++){
+        const {start,end,ray}=iris[i];
+        if(i%2===0){c.beginPath();c.moveTo(0,0);c.lineTo(outerD*start[0],outerD*start[1]);
+          c.lineTo(outerD*end[0],outerD*end[1]);c.closePath();c.fillStyle=rgba(primary,.022);c.fill();}
+        dotAt(.52,start,ray,outerD,.7,rgba(primary,.11));
+      }
+      for(const radius of [1.73,2.48,3.38,4.52])line(radius,whole,rgba(secondary,.089),.8);
+      line(1,whole,rgba(primary,.39),1.1);
+      for(let i=0;i<marks.length;i++){
+        const {dir,ray}=marks[i];
+        dotAt(1.035,dir,ray,i%3===0?3.5:1.6,.9,rgba(primary,i%3===0?.37:.16));
+      }
       const rings=s.rings||[],maxR=(Math.hypot(W,H)/2+R*.8)/(R*APOTHEM);
       // Draw far to near (the generator is ordered by encounter time).
       for(let i=rings.length-1;i>=0;i--){
@@ -107,33 +137,32 @@
         const fade=smooth(.08,.51,mid)*(1-smooth(1.7,2.5,until));
         if(fade<=.002)continue;
         const near=1-smooth(.25,1.75,until), strength=fade*(.41+.48*near);
-        const a=ring.angle+ring.gap*.5,b=ring.angle+TAU-ring.gap*.5;
-        c.beginPath();arc(outer,a,b,true);arc(inner,b,a,false);c.closePath();
+        let shape=geometry.get(ring);
+        if(!shape){shape=wallGeometry(ring);geometry.set(ring,shape);}
+        c.beginPath();arc(outer,shape.forward,true);arc(inner,shape.reverse,false);c.closePath();
         const film=c.createLinearGradient(-outer*R,-outer*R,outer*R,outer*R);
         film.addColorStop(0,rgba(primary,strength*.81));film.addColorStop(.58,rgba(secondary,strength*.77));
         film.addColorStop(1,rgba(primary,strength*.43));c.fillStyle=film;c.fill();
-        line(inner,a,b,rgba(primary,strength),Math.max(1,R*.019));
-        line(outer,a,b,rgba(secondary,strength*.85),1.05);
+        line(inner,shape.forward,rgba(primary,strength),Math.max(1,R*.019));
+        line(outer,shape.forward,rgba(secondary,strength*.85),1.05);
         // Foil glints close to the two rim terminals, confined to the solid band.
-        const endDetail=Math.min(.18,(b-a)*.04);
-        line(inner+half*.27,a+.035,a+endDetail,rgba('255,246,211',strength*.78),1.05);
-        line(inner+half*.27,b-endDetail,b-.035,rgba('255,246,211',strength*.78),1.05);
+        for(const glow of shape.glints)line(inner+half*.27,glow,rgba('255,246,211',strength*.78),1.05);
         // Flat, brighter terminal bars make it unambiguous which segment is the opening.
-        for(const tip of [a,b])dotAt(inner,tip,(outer-inner)*R*hexRay(tip),Math.max(1.4,R*.036),rgba(primary,fade*.95));
+        for(const {dir,ray} of shape.tips)dotAt(inner,dir,ray,(outer-inner)*R*ray,Math.max(1.4,R*.036),rgba(primary,fade*.95));
       }
       // Central record spindle, cut-outs and asymmetric logo form a stable fixation point.
-      c.beginPath();arc(.53,0,TAU,true);c.closePath();c.fillStyle='rgb('+ink+')';c.fill();
-      line(.53,0,TAU,rgba(primary,.39),1.1);
+      c.beginPath();arc(.53,whole,true);c.closePath();c.fillStyle='rgb('+ink+')';c.fill();
+      line(.53,whole,rgba(primary,.39),1.1);
       const groove=.42+(s.reducedMotion?0:.012*breath);
-      for(let i=0;i<6;i++)line(groove,i*SIDE+.08,(i+1)*SIDE-.16,rgba(secondary,.62),1.2);
+      for(const points of grooves)line(groove,points,rgba(secondary,.62),1.2);
       c.save();c.rotate(-camera-.24);
       c.strokeStyle=rgba(primary,.87);c.lineWidth=Math.max(1.1,R*.024);c.lineJoin='round';
       c.beginPath();c.moveTo(-.19*R,.1*R);c.lineTo(-.085*R,-.105*R);c.lineTo(.015*R,.098*R);
       c.lineTo(.119*R,-.106*R);c.moveTo(.132*R,.094*R);c.lineTo(.195*R,-.036*R);c.stroke();c.restore();
       // Player: bright hull spans the same radial and angular sizes as its contact envelope.
-      const orbit=(Number.isFinite(s.playerRadius)?s.playerRadius:1)*R*hexRay(angle);
+      const playerRay=hexRay(angle), orbit=(Number.isFinite(s.playerRadius)?s.playerRadius:1)*R*playerRay;
       c.save();c.rotate(angle);c.translate(orbit,0);
-      const phy=root.OrbitEngine || {}, length=(phy.radialRadius||.067)*R*hexRay(angle);
+      const phy=root.OrbitEngine || {}, length=(phy.radialRadius||.067)*R*playerRay;
       const width=(phy.angularRadius||.074)*orbit;
       const aura=c.createRadialGradient(0,0,0,0,0,width*3.1);
       aura.addColorStop(0,rgba(ship,.36));aura.addColorStop(1,rgba(ship,0));
