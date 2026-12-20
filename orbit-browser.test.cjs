@@ -39,7 +39,7 @@ const fs=require('node:fs/promises'), path=require('node:path'), http=require('n
  const state=async()=> p.getAttribute('body','data-state');
  const t=async()=>parseFloat(await p.innerText('#elapsed'));
  await p.goto(url);assert.equal(await state(),'menu');
- assert.match(await p.innerText('#buildStatus'), /04\.2.*Ещё не запускал/);await assertIdle();
+ assert.match(await p.innerText('#buildStatus'), /04\.3.*Ещё не запускал/);await assertIdle();
  const beforeResize=await frames();
  await p.setViewportSize({width:dev.w-4,height:dev.h});
  await p.waitForFunction(count=>window.orbitFrames>count,beforeResize);
@@ -47,12 +47,12 @@ const fs=require('node:fs/promises'), path=require('node:path'), http=require('n
  await assertIdle();
  const menuRect=await p.evaluate(()=>{const s=document.querySelector('#start').getBoundingClientRect();return [document.documentElement.scrollWidth,innerWidth,s.width,s.height,s.top,s.bottom,innerHeight]});
  assert(menuRect[0]<=menuRect[1]+1,'no horizontal overflow '+menuRect);
- const modes=p.locator('[data-mode]');assert.equal(await modes.count(),10);
- for(const [group, ids] of Object.entries({signal:['undertow','breakline','prism'],trial:['minute','daily'],arcade:['pulse','rift','overdrive','singularity','collapse']})){
+ const modes=p.locator('[data-mode]');assert.equal(await modes.count(),11);
+ for(const [group, ids] of Object.entries({signal:['undertow','breakline','prism','vapor'],trial:['minute','daily'],arcade:['pulse','rift','overdrive','singularity','collapse']})){
   await p.locator('[data-collection="'+group+'"]').click();
   for(const id of ids){
    const b=p.locator('[data-mode="'+id+'"]');await b.click();assert.equal(await b.getAttribute('aria-pressed'),'true');
-   const newScores={undertow:'Tidal Memory',breakline:'Split Current',prism:'Chromatic Sky'};
+   const newScores={undertow:'Tidal Memory',breakline:'Split Current',prism:'Chromatic Sky',vapor:'Sunset Mall'};
    if(newScores[id])assert.equal(await p.innerText('#trackTitle'),newScores[id]);
   }
  }
@@ -77,13 +77,17 @@ const fs=require('node:fs/promises'), path=require('node:path'), http=require('n
  await p.waitForFunction(()=>document.body.dataset.state==='over',null,{timeout:35000});
  const best=Number(await p.innerText('#best'));assert(best>0);
  await p.locator('#restart').click();assert.equal(await state(),'playing');
- await p.reload();assert.equal(await state(),'menu');assert.match(await p.innerText('#buildStatus'), /04\.2.*Уже играл/);assert.equal(Number(await p.innerText('#best')),best);assert.equal(await p.locator('[data-mode="collapse"]').getAttribute('aria-pressed'),'true');
- await p.route('**/orbit-version.json', route=>route.fulfill({json:{build:'04.3'}}));
+ await p.reload();assert.equal(await state(),'menu');assert.match(await p.innerText('#buildStatus'), /04\.3.*Уже играл/);assert.equal(Number(await p.innerText('#best')),best);assert.equal(await p.locator('[data-mode="collapse"]').getAttribute('aria-pressed'),'true');
+ await p.route('**/orbit-version.json', route=>route.fulfill({json:{build:'04.4'}}));
  await p.reload();
  await p.waitForFunction(()=>!document.querySelector('#buildUpdate').hidden);
- assert.match(await p.getAttribute('#buildUpdate','href'), /v=04\.3/);
+ assert.match(await p.getAttribute('#buildUpdate','href'), /v=04\.4/);
+ await p.goto(url+'?mode=vapor');
+ assert.equal(await p.locator('[data-mode="vapor"]').getAttribute('aria-pressed'),'true');
+ assert.equal(await p.innerText('#trackTitle'),'Sunset Mall');
+ assert.equal(await state(),'menu');
  }
- assert.deepEqual(errors,[]);console.log('PASS',dev.name,'layout, idle redraw only on resize, 10 modes, menu preview, mute, real steering press/release, pause/freeze/resume'+(!dev.touch?', loss/retry + record persisted':''));
+ assert.deepEqual(errors,[]);console.log('PASS',dev.name,'layout, idle redraw only on resize, 11 modes, menu preview, mute, real steering press/release, pause/freeze/resume'+(!dev.touch?', loss/retry + record persisted':''));
  }catch(e){failures.push(dev.name+': '+e.message);console.error('FAIL',dev.name,e.message)}finally{await c.close()}
  }
  assert.deepEqual(failures,[]);

@@ -30,15 +30,22 @@
       [[22,15,34],[231,154,228],[110,153,252],[255,223,145]],
       [[10,21,34],[124,204,248],[117,107,242],[255,221,167]],
       [[19,13,31],[235,165,207],[161,140,251],[255,229,162]]
+    ]},
+    vapor:{bpm:96,bars:8,colors:[
+      [[23,17,40],[142,243,235],[245,145,200],[255,239,190]],
+      [[30,16,43],[150,232,245],[237,135,206],[255,235,192]],
+      [[20,19,43],[146,239,231],[210,151,248],[255,242,196]]
     ]}
   };
   const accentSets = { breakline:[.75,2.25,3.5], prism:[0,1.5,3] };
+  const horizonRows=[.027,.058,.103,.17,.266,.407,.616,.91];
+  const sunsetSlices=[[-1,.05],[.13,.27],[.37,.49],[.60,.70],[.82,.91],[.99,1.01]];
   const mixPalette=(a,b,mix)=>a.map((c,k)=>c.map((v,j)=>Math.round(v+(b[k][j]-v)*mix)).join(','));
   function scoreColor(beat,mode,reduced) {
     const look=scoreLooks[mode], i=reduced?0:Math.floor(beat/(look.bars*4));
     const a=look.colors[i%look.colors.length], b=look.colors[(i+1)%look.colors.length];
     const p=reduced?0:(beat/(look.bars*4))-i;
-    return mixPalette(a,b,smooth(mode==='undertow'?0:.33,.98,p));
+    return mixPalette(a,b,smooth(mode==='undertow'||mode==='vapor'?0:.33,.98,p));
   }
   function rhythm(beat,mode,reduced) {
     if(reduced)return [0,0,0];
@@ -46,6 +53,11 @@
       const swell=(1-Math.cos(beat*TAU/16))*.5;
       return [swell,1-swell,.5+(Math.sin(beat*TAU/32))*.5];
     }
+    if(mode==='vapor')return [
+      .5-.5*Math.cos(beat*TAU/16),
+      .5-.5*Math.cos(beat*TAU/32),
+      0
+    ];
     const p=beat%4;
     return accentSets[mode].map(a=>{
       let d=Math.abs(p-a);d=Math.min(d,4-d);
@@ -121,7 +133,7 @@
       const h=(a)=>{const n=Math.sin(a*389.943+13.81)*7981.145;return n-Math.floor(n);};
       return [h(i*2),h(i*3+100),h(i+99)];
     });
-    let grad=null,haze=null,clouds=[],gradKey='';
+    let grad=null,haze=null,clouds=[],vaporSky=null,vaporGrid=null,vaporSun=null,gradKey='';
     const geometry=new WeakMap();
     function draw(s) {
       if(viewportDirty)size();
@@ -133,7 +145,9 @@
       const [ink,primary,secondary,ship]=score?scoreColor(beat,s.modeId,reduced):colorAt(time,s.modeId);
       const phaseBeat=Number.isFinite(s.beat)?((s.beat%1)+1)%1:0;
       const breath=s.reducedMotion?0:(1-smooth(0,.66,phaseBeat));
-      const key=[ink,primary,secondary,W,H,s.modeId==='undertow'?'clouds':'ink'].join('|');
+      const vapor=s.modeId==='vapor';
+      const horizon=Math.min(H*.74,cy+R*1.42);
+      const key=[ink,primary,secondary,W,H,vapor?'vapor':s.modeId==='undertow'?'clouds':'ink'].join('|');
       if(gradKey!==key || !grad){
         grad=c.createRadialGradient(cx,cy,0,cx,cy,Math.max(R*3.7,Math.hypot(W,H)*.52));
         grad.addColorStop(0,'rgb('+ink+')');grad.addColorStop(.58,'rgb('+ink+')');
@@ -150,6 +164,23 @@
             g.addColorStop(1,rgba(ink,0));return g;
           });
         }
+        if(vapor){
+          // Mode-only gradients are cached until the palette changes by one byte or viewport resizes.
+          vaporSky=c.createLinearGradient(0,0,0,H);
+          vaporSky.addColorStop(0,'rgba(9,8,26,.42)');
+          vaporSky.addColorStop(.24,'rgba(91,29,116,.05)');
+          vaporSky.addColorStop(horizon/H,'rgba(214,79,148,.24)');
+          vaporSky.addColorStop(Math.min(.96,horizon/H+.18),'rgba(95,57,132,.12)');
+          vaporSky.addColorStop(1,'rgba(8,6,25,.72)');
+          vaporGrid=c.createLinearGradient(0,horizon,0,H);
+          vaporGrid.addColorStop(0,rgba(secondary,.20));
+          vaporGrid.addColorStop(.25,rgba(primary,.18));
+          vaporGrid.addColorStop(1,rgba(primary,.095));
+          vaporSun=c.createLinearGradient(0,-1,0,1);
+          vaporSun.addColorStop(0,'#ffecb7');
+          vaporSun.addColorStop(.44,'#ffaec9');
+          vaporSun.addColorStop(1,'#e66cbf');
+        }
         gradKey=key;
       }
       // Cover the rounded backing surface exactly at fractional device scales.
@@ -157,7 +188,24 @@
       c.fillStyle=haze;c.fillRect(0,0,W,H);
       // Timbral companions below the playfield. Accents are local low-contrast
       // highlights; never apply brightness pulses to the scene or the walls.
-      if(s.modeId==='undertow'){
+      if(vapor){
+        // Perspective floor is screen-space scenery, below the orbit and under all gameplay.
+        c.fillStyle=vaporSky;c.fillRect(0,0,W,H);
+        c.save();c.lineWidth=.85;c.globalAlpha=reduced?.88:.75+.19*a0;
+        c.strokeStyle=vaporGrid;c.beginPath();
+        const depth=H-horizon, reach=Math.max(W*1.44,depth*2.7), crest=.105;
+        for(let j=-10;j<=10;j++){
+          const dx=j*reach/10;
+          c.moveTo(cx+dx*crest,horizon);c.lineTo(cx+dx,H);
+        }
+        for(const depth01 of horizonRows){
+          const y=horizon+depth*depth01;
+          c.moveTo(0,y);c.lineTo(W,y);
+        }
+        c.stroke();c.restore();
+        c.beginPath();c.moveTo(0,horizon);c.lineTo(W,horizon);
+        c.lineWidth=1;c.strokeStyle=rgba(secondary,.15+.04*a1);c.stroke();
+      } else if(s.modeId==='undertow'){
         for(let i=0;i<2;i++){
           const x=W*(i?.84:.19)+(reduced?0:(i?1:-1)*W*.10*(a0-.5));
           const y=H*(i?.77:.26)+(reduced?0:H*.09*(a2-.5));
@@ -265,10 +313,21 @@
         const groove=.42+(s.reducedMotion?0:.012*breath);
         for(const points of grooves)line(groove,points,rgba(secondary,.62),1.2);
       }
-      c.save();c.rotate(-camera-.24);
-      c.strokeStyle=rgba(primary,.87);c.lineWidth=Math.max(1.1,R*.024);c.lineJoin='round';
-      c.beginPath();c.moveTo(-.19*R,.1*R);c.lineTo(-.085*R,-.105*R);c.lineTo(.015*R,.098*R);
-      c.lineTo(.119*R,-.106*R);c.moveTo(.132*R,.094*R);c.lineTo(.195*R,-.036*R);c.stroke();c.restore();
+      if(vapor){
+        // A striped sunset replaces the spindle monogram; it stays upright independent of the arena.
+        c.save();c.rotate(-camera);
+        const emblem=Math.max(1,R*.306);
+        c.translate(0,-R*.016);c.scale(emblem,emblem);
+        c.beginPath();c.arc(0,0,1,0,TAU);c.clip();c.fillStyle=vaporSun;
+        c.globalAlpha=reduced?.85:.78+.12*a0;
+        for(const [top,bottom] of sunsetSlices)c.fillRect(-1,top,2,bottom-top);
+        c.restore();
+      } else {
+        c.save();c.rotate(-camera-.24);
+        c.strokeStyle=rgba(primary,.87);c.lineWidth=Math.max(1.1,R*.024);c.lineJoin='round';
+        c.beginPath();c.moveTo(-.19*R,.1*R);c.lineTo(-.085*R,-.105*R);c.lineTo(.015*R,.098*R);
+        c.lineTo(.119*R,-.106*R);c.moveTo(.132*R,.094*R);c.lineTo(.195*R,-.036*R);c.stroke();c.restore();
+      }
       // Player: bright hull spans the same radial and angular sizes as its contact envelope.
       const playerRay=hexRay(angle), orbit=(Number.isFinite(s.playerRadius)?s.playerRadius:1)*R*playerRay;
       c.save();c.rotate(angle);c.translate(orbit,0);

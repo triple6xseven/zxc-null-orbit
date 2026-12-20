@@ -18,7 +18,8 @@
     singularity: conf(218, Infinity, 2.50, 1.25, 1.23, .69, 1.92, 3.22, 38, .92),
     undertow: conf(128, Infinity, 4.25, 2.50, 1.93, 1.23, 1.14, 1.85, 72, .53),
     breakline: conf(158, Infinity, 3.50, 1.75, 1.63, .91, 1.32, 2.30, 58, .54),
-    prism: conf(176, Infinity, 4, 8/3, 1.51, .84, 1.49, 2.51, 52, .58)
+    prism: conf(176, Infinity, 4, 8/3, 1.51, .84, 1.49, 2.51, 52, .58),
+    vapor: conf(96, Infinity, 4, 3, 2.10, 1.48, .98, 1.47, 105, .29)
   });
   const lerp = (a,b,t) => a+(b-a)*t;
   function wrap(a) { return a - TAU * Math.floor((a + Math.PI) / TAU); }
@@ -63,6 +64,10 @@
       const rise=smoothRange(x,.16,1.26), cut=smoothRange(x,3.05,4.35), close=smoothRange(x,6.12,7.46);
       return .064*t + p.drift*(.44*rise-.98*cut+.54*close+
         .52*Math.sin(beat*TAU/32));
+    }
+    if (mode === 'vapor') {
+      const beat=t*p.bpm/60;
+      return .011*t+p.drift*(.92*Math.sin(beat*TAU/32)+.33*Math.sin(beat*TAU/50));
     }
     const base=1.3*Math.sin(t*.184)+.47*Math.sin(t*.107)+.095*t;
     const aggressive=mode==='overdrive'||mode==='singularity';
@@ -112,6 +117,15 @@
       turns:[
         [1.9,-1.72,.56], [-1.76,1.88,.70], [1.82,1.65,-.66], [-1.72,-1.93,.62]
       ], margin:.20
+    },
+    vapor: {
+      early:[4,3.5,4.5,4,4,3.5,4.5,4],
+      late:[3,2.5,3.5,3,3,2.5,3.5,3],
+      turns:[
+        [.86,.70,.54,0,-1.02,-.64,-.91,0],
+        [.75,.88,0,-.96,-.73,-.60,0,1.08],
+        [.63,.67,.91,-.45,0,-1.02,-.73,0]
+      ], margin:.32
     }
   });
   function authoredCourse(mode, p, chart, seed) {

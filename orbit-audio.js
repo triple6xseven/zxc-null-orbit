@@ -41,7 +41,10 @@
       [0,3,10,14],[4,12],[2,5,7,9,11,14,15],[0,3,7,10,14],[1,5,8,11,14],[4,1,6,3,2, 0,7,4,1,3]),
     prism: score('Chromatic Sky','warp','silk','glass',.28,.05,.71,
       [M9(44),M9(47),m9(41),sus(46),M9(44),six(49),M9(47),dom(51)],
-      [0,6,12],[6,14],[3,6,9,12,15],[0,6,12],[2,7,12,15],[2,4,8,4, 1,6,9,3])
+      [0,6,12],[6,14],[3,6,9,12,15],[0,6,12],[2,7,12,15],[2,4,8,4, 1,6,9,3]),
+    vapor: score('Sunset Mall','tape','tines','cassette',.37,.19,.68,
+      [M9(39),m9(43),chord(36,0,4,7,10,13),m9(41),chord(46,0,4,9,10,14),six(39),M9(44),dom(46)],
+      [0,10],[8],[3,7,11,15],[0,6,11],[3,7,12],[2,4,1, 4,3,2])
   };
   const maxVoices=48, level=.67, TAU=2*Math.PI;
   const harmonics = {
@@ -50,12 +53,16 @@
     glass:[.85,.13,.19,-.055,.075,.05,.017,.024,.009],
     carbon:[.68,.37,.31,.16,-.08,.03,.067,.017,.022],
     reed:[.91,.094,.23,-.032,.09,.014,.028],
-    sub:[.95,.11,.08,.031]
+    sub:[.95,.11,.08,.031],
+    // Dark Rhodes-like tines and a soft, non-square tape lead.
+    tines:[.90,.37,.11,-.045,.075,.016,-.013,.018],
+    cassette:[.89,.16,.13,-.055,.052,.025,.023]
   };
   const kitSettings = {
     wash:{kickStart:117,kickEnd:44,tail:.17,snap:1450,hat:6900,body:164,noise:.60},
     break:{kickStart:155,kickEnd:49,tail:.115,snap:1850,hat:7600,body:184,noise:.78},
-    warp:{kickStart:174,kickEnd:43,tail:.125,snap:2280,hat:7300,body:192,noise:.73}
+    warp:{kickStart:174,kickEnd:43,tail:.125,snap:2280,hat:7300,body:192,noise:.73},
+    tape:{kickStart:108,kickEnd:42,tail:.165,snap:1190,hat:5150,body:137,noise:.53}
   };
   const lookup = id => Object.prototype.hasOwnProperty.call(tracks,id) ? tracks[id] : tracks.pulse;
   const hz = n => 440 * 2**((n-69)/12);
@@ -147,10 +154,17 @@
       }
       o.setPeriodicWave(waves[name]);
     }
-    function note(when,midi,length,volume,wave,attack,decay,sustain,destinations) {
+    function note(when,midi,length,volume,wave,attack,decay,sustain,destinations,tapeDrift=0) {
       if(active.size>=maxVoices || !destinations[0])return;
       const o=ctx.createOscillator(),env=ctx.createGain(),a=Math.min(attack,length*.27),d=Math.min(decay,length*.42);
       setupWave(o,wave);o.frequency.value=hz(midi);
+      if(tapeDrift&&o.detune) {
+        const d=o.detune;
+        d.setValueAtTime(tapeDrift,when);
+        d.linearRampToValueAtTime(tapeDrift+3.8,when+length*.29);
+        d.linearRampToValueAtTime(tapeDrift-3.1,when+length*.63);
+        d.linearRampToValueAtTime(tapeDrift+1.4,when+length*.94);
+      }
       const g=env.gain, end=when+length, tail=Math.min(.14,length*.33);
       g.setValueAtTime(.0001,when);
       g.exponentialRampToValueAtTime(Math.max(.001,volume),when+a);
@@ -178,8 +192,39 @@
     function harmonyAt(score,bar) {
       const cycle=bar%32;return score.chords[(cycle%8+(cycle>=16?4:0))%score.chords.length];
     }
+    function vaporStep(i,t) {
+      const score=tracks.vapor, bar=Math.floor(i/16), s=i%16, section=bar%32, answer=bar%4>=2;
+      const c=harmonyAt(score,bar), dimmed=section>=24&&section<28, lift=section>=8&&section<24;
+      const off=t+(s%2?st*score.swing:0);
+      if(score.kick.includes(s)&&(!dimmed||s===0)&&!(s===10&&bar%2))drum(off,'kick',s===0?.73:.41);
+      if(s===8&&!dimmed)drum(t+.021,'snare',bar%2?.54:.49,-.13);
+      if(lift&&s===15&&bar%4===3)drum(off,'snare',.25,-.17);
+      if(!dimmed&&score.hats.includes(s))drum(off,s===15&&answer?'open':'hat',s===7?.138:.088,-.13);
+      if(score.bass.includes(s)&&(!dimmed||s===0)) {
+        const subst=s===0?(bar%8===5?4:0):s===6?2:1, raw=c.root+(subst===4?4:c.notes[subst]);
+        let m=raw;while(m>48)m-=12;while(m<35)m+=12;
+        note(off,m,st*(s===0?5.4:s===6?3.7:3.1),s===0?.235:.159,'sub',.028,.24,.63,[run.bus]);
+      }
+      if(s===0||s===10&&bar%2===1&&!dimmed) {
+        const v=bar%4<2?[1,2,3,4]:[0,1,3,4], count=s===0?4:3;
+        for(let k=0;k<count;k++) {
+          const m=voice(c,v[k],k===0?51:55,k===0?64:74);
+          const stereo=k%2===0?run.left:run.right;
+          note(t+k*.023,m,st*(s===0?14.1:5.35),s===0?.105:.065,'tines',.014,.38,.27,[stereo,run.send],k%2?1.7:-1.35);
+        }
+      }
+      const m=score.motif.indexOf(s);
+      // Sparse call/answer, held rather than beeping on every subdivision.
+      if(m>=0&&(!dimmed||m===2)&&!(m===0&&bar%2===1)&&!(m===1&&!lift&&bar%4===0)) {
+        const midi=voice(c,score.replies[(answer?3:0)+m],60,76);
+        const length=st*(m===2?5.9:4.65);
+        note(off,midi,length,.082,'cassette',.088,.26,.56,[run.right,run.send],-4.1);
+        note(off+.028,midi,length*.94,.034,'cassette',.125,.23,.61,[run.left,run.send],5.2);
+      }
+    }
     function playStep(i,t) {
       const score=scoreNow, bar=Math.floor(i/16), s=i%16, cycle=bar%32, sub=cycle%8;
+      if(score===tracks.vapor){vaporStep(i,t);return;}
       const bridge=cycle>=24&&cycle<28, lift=cycle>=8&&!bridge, resolve=cycle>=28, breakout=cycle>=16&&cycle<24;
       const c=harmonyAt(score,bar), previous=harmonyAt(score,Math.max(0,bar-1));
       const swung=t+(s%2?st*score.swing:0), accent=s%4===0?1:.76;

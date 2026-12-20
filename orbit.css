@@ -130,3 +130,8 @@ body:not([data-state=menu]) .track-card{display:none}
  .course-tabs button{min-height:32px}.track-card{min-height:33px;margin-top:4px}
  .track-card button{min-height:32px}
 }
+
+.signal{grid-template-columns:repeat(2,minmax(0,1fr))}
+.signal .vapor-pick{border-color:#b270aa;color:#ffe9fd;background:#2c1a34ee}
+.signal .vapor-pick small{color:#faacd3}
+.signal .vapor-pick[aria-pressed=true]{color:#fff3ff;border-color:#ffc3eb;background:#522d55}

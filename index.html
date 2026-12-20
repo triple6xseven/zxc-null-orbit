@@ -9,11 +9,11 @@
   <meta name="description" content="NULL ORBIT — ритм-аркада. Веди корабль по орбите, проходи сквозь просветы и держись до последнего такта.">
   <title>NULL ORBIT · ZXC Arcade</title>
   <link rel="icon" href="icon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="orbit.css?v=042">
-  <script defer src="orbit-engine.js?v=042"></script>
-  <script defer src="orbit-render.js?v=042"></script>
-  <script defer src="orbit-audio.js?v=042"></script>
-  <script defer src="orbit-app.js?v=042"></script>
+  <link rel="stylesheet" href="orbit.css?v=043">
+  <script defer src="orbit-engine.js?v=043"></script>
+  <script defer src="orbit-render.js?v=043"></script>
+  <script defer src="orbit-audio.js?v=043"></script>
+  <script defer src="orbit-app.js?v=043"></script>
 </head>
 <body data-state="menu">
   <canvas id="arena" tabindex="-1" aria-label="Арена: веди корабль по орбите через просветы в кольцах"></canvas>
@@ -43,7 +43,7 @@
     <h2 id="panelTitle" class="result-title"><span class="only-paused">Пауза</span><span class="only-over">Вне орбиты</span><span class="only-won">Дистанция пройдена</span></h2>
     <p class="intro">Веди корабль по кругу. Найди просвет до того, как кольцо сомкнётся.</p>
     <p id="status" role="status" aria-live="polite" aria-atomic="true"></p>
-    <p class="build-line"><span id="buildStatus" class="build-status">Сборка 04.2 · Проверяем запуск</span> <a id="buildUpdate" hidden>Обновить</a></p>
+    <p class="build-line"><span id="buildStatus" class="build-status">Сборка 04.3 · Проверяем запуск</span> <a id="buildUpdate" hidden>Обновить</a></p>
     <section class="selection" aria-label="Выбор режима">
       <div class="course-tabs" role="group" aria-label="Группа уровней">
         <button type="button" data-collection="signal" aria-pressed="true" aria-controls="collection-signal">Новые трассы</button>
@@ -54,6 +54,7 @@
         <button type="button" data-mode="undertow" aria-pressed="true"><small>128 BPM</small>Глубина</button>
         <button type="button" data-mode="breakline" aria-pressed="false"><small>158 BPM</small>Сбой</button>
         <button type="button" data-mode="prism" aria-pressed="false"><small>176 BPM</small>Призма</button>
+        <button type="button" class="vapor-pick" data-mode="vapor" aria-pressed="false"><small>96 BPM</small>Vaporwave</button>
       </div>
       <div id="collection-arcade" data-mode-set="arcade" hidden>
         <div class="modes" role="group" aria-label="Бесконечная игра">

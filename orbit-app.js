@@ -5,12 +5,12 @@
   const arena = $('#arena'), start = $('#start'), pauseButton = $('#pause'), restart = $('#restart'), sound = $('#sound');
   const elapsedOut = $('#elapsed'), bestOut = $('#best'), phaseOut = $('#phase'), statusOut = $('#status');
   const modeTitle = $('#modeTitle');
-  const buildStatus = $('#buildStatus'), buildUpdate = $('#buildUpdate'), build='04.2';
+  const buildStatus = $('#buildStatus'), buildUpdate = $('#buildUpdate'), build='04.3';
   const trackTitle=$('#trackTitle'), modeInfo=$('#modeInfo'), previewButton=$('#previewTrack');
   const collections=[...document.querySelectorAll('[data-collection]')];
   const groups=[...document.querySelectorAll('[data-mode-set]')];
   const courses={
-    signal:['undertow','breakline','prism'],arcade:['pulse','rift','collapse','overdrive','singularity'],
+    signal:['undertow','breakline','prism','vapor'],arcade:['pulse','rift','collapse','overdrive','singularity'],
     trial:['minute','daily']
   };
   const lastCourse=Object.create(null);
@@ -18,7 +18,7 @@
   const pads = [...document.querySelectorAll('[data-turn]')];
   const render = window.OrbitRender.create(arena, scheduleFrame);
   const synth = window.OrbitAudio.create();
-  const labels = {pulse:'Импульс',rift:'Разлом',collapse:'Коллапс',minute:'60 секунд',daily:'Забег дня',overdrive:'Форсаж',singularity:'Сингулярность',undertow:'Глубина',breakline:'Сбой',prism:'Призма'};
+  const labels = {pulse:'Импульс',rift:'Разлом',collapse:'Коллапс',minute:'60 секунд',daily:'Забег дня',overdrive:'Форсаж',singularity:'Сингулярность',undertow:'Глубина',breakline:'Сбой',prism:'Призма',vapor:'Vaporwave'};
   const stageLabels = ['Вход', 'Разгон', 'Перехват', 'Предел', 'Резонанс'];
   const stateText = {menu:'Выбери режим',playing:'На орбите',paused:'Пауза',over:'Сигнал потерян',won:'Орбита пройдена'};
   const step = 1 / 240, tau = Math.PI * 2;
@@ -36,11 +36,13 @@
     undertow:'Длинные дуги, паузы и мягкие развороты.',
     breakline:'Синкопы, короткие серии и смена направления.',
     prism:'Акценты 3+3+2 и асимметричная камера.',
+    vapor:'Закат, 96 BPM и широкие проходы.',
     pulse:'Мягкий разгон.',rift:'Быстрые смены проходов.',collapse:'Плотные серии.',
     overdrive:'Узкие проходы и жёсткий темп.',singularity:'Быстрее всех.',minute:'Держись 60 секунд.',daily:'Общая трасса на день по UTC.'
   };
   const savedMode=read('selected');
-  let modeId = Object.hasOwn(E.modes, savedMode) ? savedMode : 'undertow';
+  const linkedMode=new URLSearchParams(location.search).get('mode');
+  let modeId = Object.hasOwn(E.modes, linkedMode) ? linkedMode : Object.hasOwn(E.modes, savedMode) ? savedMode : 'undertow';
   let previewing=false, previewToken=0;
   let muted = read('muted') === 'true';
   let status = 'menu', elapsed = 0, angle = -Math.PI / 2, accumulator = 0, last = null, day = dayNow(), seed = randomSeed();
@@ -197,6 +199,13 @@
     trackTitle.textContent=window.OrbitAudio.trackName(id);
     modeInfo.textContent=notes[id];
     write('selected', id);
+    if(/^https?:$/.test(location.protocol)){
+      const url=new URL(location.href);
+      if(url.searchParams.get('mode')!==id){
+        url.searchParams.set('mode',id);
+        try{history.replaceState(history.state,'',url);}catch{}
+      }
+    }
     synth.stop();
     for (const tab of tabs) tab.setAttribute('aria-pressed', String(tab.dataset.mode === id));
     if (modeTitle) modeTitle.textContent = labels[id];
