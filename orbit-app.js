@@ -1,24 +1,16 @@
 (() => {
   'use strict';
-  const E = window.OrbitEngine;
+  const E = window.OrbitEngine, catalog = window.OrbitCatalog;
   const $ = (s) => document.querySelector(s);
   const arena = $('#arena'), start = $('#start'), pauseButton = $('#pause'), restart = $('#restart'), sound = $('#sound');
   const elapsedOut = $('#elapsed'), bestOut = $('#best'), phaseOut = $('#phase'), statusOut = $('#status');
   const modeTitle = $('#modeTitle');
-  const buildStatus = $('#buildStatus'), buildUpdate = $('#buildUpdate'), build='04.3';
+  const buildStatus = $('#buildStatus'), buildUpdate = $('#buildUpdate'), build=catalog.build;
   const trackTitle=$('#trackTitle'), modeInfo=$('#modeInfo'), previewButton=$('#previewTrack');
-  const collections=[...document.querySelectorAll('[data-collection]')];
-  const groups=[...document.querySelectorAll('[data-mode-set]')];
-  const courses={
-    signal:['undertow','breakline','prism','vapor'],arcade:['pulse','rift','collapse','overdrive','singularity'],
-    trial:['minute','daily']
-  };
-  const lastCourse=Object.create(null);
-  const tabs = [...document.querySelectorAll('[data-mode]')];
+  const menu=window.OrbitMenu.mount($('#courseControls'),catalog);
   const pads = [...document.querySelectorAll('[data-turn]')];
   const render = window.OrbitRender.create(arena, scheduleFrame);
   const synth = window.OrbitAudio.create();
-  const labels = {pulse:'Импульс',rift:'Разлом',collapse:'Коллапс',minute:'60 секунд',daily:'Забег дня',overdrive:'Форсаж',singularity:'Сингулярность',undertow:'Глубина',breakline:'Сбой',prism:'Призма',vapor:'Vaporwave'};
   const stageLabels = ['Вход', 'Разгон', 'Перехват', 'Предел', 'Резонанс'];
   const stateText = {menu:'Выбери режим',playing:'На орбите',paused:'Пауза',over:'Сигнал потерян',won:'Орбита пройдена'};
   const step = 1 / 240, tau = Math.PI * 2;
@@ -32,17 +24,9 @@
   const write = (key, value) => { try { localStorage.setItem('null-orbit/v3/' + key, String(value)); } catch {} };
   const dayNow = () => new Date().toISOString().slice(0, 10);
   const randomSeed = () => Math.floor(Math.random() * 4294967296) >>> 0;
-  const notes={
-    undertow:'Длинные дуги, паузы и мягкие развороты.',
-    breakline:'Синкопы, короткие серии и смена направления.',
-    prism:'Акценты 3+3+2 и асимметричная камера.',
-    vapor:'Закат, 96 BPM и широкие проходы.',
-    pulse:'Мягкий разгон.',rift:'Быстрые смены проходов.',collapse:'Плотные серии.',
-    overdrive:'Узкие проходы и жёсткий темп.',singularity:'Быстрее всех.',minute:'Держись 60 секунд.',daily:'Общая трасса на день по UTC.'
-  };
   const savedMode=read('selected');
   const linkedMode=new URLSearchParams(location.search).get('mode');
-  let modeId = Object.hasOwn(E.modes, linkedMode) ? linkedMode : Object.hasOwn(E.modes, savedMode) ? savedMode : 'undertow';
+  let modeId = catalog.has(linkedMode) ? linkedMode : catalog.has(savedMode) ? savedMode : catalog.defaultMode;
   let previewing=false, previewToken=0;
   let muted = read('muted') === 'true';
   let status = 'menu', elapsed = 0, angle = -Math.PI / 2, accumulator = 0, last = null, day = dayNow(), seed = randomSeed();
@@ -53,9 +37,9 @@
     if (!/^https?:$/.test(location.protocol) || Date.now()-versionCheck<15000) return;
     versionCheck=Date.now();
     fetch('orbit-version.json',{cache:'no-store'}).then(response => response.ok ? response.json() : null).then(info => {
-      if (!info || typeof info.build!=='string' || !/^\d{1,3}\.\d{1,3}$/.test(info.build)) return;
-      const rank=value=>value.split('.').reduce((n,part)=>n*1000+Number(part),0);
-      latestBuild=rank(info.build)>rank(build)?info.build:null;
+      const rank=catalog.numberOf(info?.build);
+      if(rank===null)return;
+      latestBuild=rank>catalog.numberOf(build)?info.build:null;
       updateBuildStatus();
     }).catch(()=>{});
   }
@@ -189,15 +173,13 @@
     restart.focus({preventScroll:true});
   }
   function select(id) {
-    if (!Object.hasOwn(E.modes, id) || status === 'playing') return;
+    if (!catalog.has(id) || status === 'playing') return;
     stopPreview();
     modeId = id;
-    const group=Object.keys(courses).find(key=>courses[key].includes(id));
-    lastCourse[group]=id;
-    for(const node of groups) node.hidden=node.dataset.modeSet!==group;
-    for(const button of collections) button.setAttribute('aria-pressed',String(button.dataset.collection===group));
-    trackTitle.textContent=window.OrbitAudio.trackName(id);
-    modeInfo.textContent=notes[id];
+    const course=catalog.courses[id];
+    menu.select(id);
+    trackTitle.textContent=course.track;
+    modeInfo.textContent=course.description;
     write('selected', id);
     if(/^https?:$/.test(location.protocol)){
       const url=new URL(location.href);
@@ -207,8 +189,7 @@
       }
     }
     synth.stop();
-    for (const tab of tabs) tab.setAttribute('aria-pressed', String(tab.dataset.mode === id));
-    if (modeTitle) modeTitle.textContent = labels[id];
+    if (modeTitle) modeTitle.textContent = course.label;
     sound.title = 'Музыка: ' + window.OrbitAudio.trackName(id);
     reset(true);
     show('menu');
@@ -264,11 +245,7 @@
     else if(muted) stopPreview();
   });
   previewButton.addEventListener('click',listen);
-  collections.forEach(button=>button.addEventListener('click',()=>{
-    const group=button.dataset.collection;
-    if(button.getAttribute('aria-pressed')!=='true')select(lastCourse[group]||courses[group][0]);
-  }));
-  tabs.forEach((tab) => tab.addEventListener('click', () => select(tab.dataset.mode)));
+  menu.bind(select);
   const actionKeys = new Map([['ArrowLeft',-1],['ArrowRight',1],['KeyA',-1],['KeyD',1]]);
   window.addEventListener('keydown', (event) => {
     if (event.ctrlKey || event.metaKey || event.altKey) return;

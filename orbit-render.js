@@ -15,23 +15,23 @@
   ];
   const offset = {pulse:0,rift:1,collapse:3,daily:2,minute:4,overdrive:1,singularity:4};
   const scoreLooks = {
-    undertow:{bpm:128,bars:8,colors:[
+    undertow:{bars:8,colors:[
       [[5,20,29],[91,234,216],[54,126,185],[250,223,160]],
       [[5,22,32],[114,221,233],[55,119,189],[251,211,154]],
       [[5,27,30],[137,227,191],[46,151,154],[255,224,170]]
     ]},
-    breakline:{bpm:158,bars:4,colors:[
+    breakline:{bars:4,colors:[
       [[26,16,29],[248,180,105],[160,103,236],[255,232,177]],
       [[24,16,35],[241,154,119],[160,117,249],[255,226,137]],
       [[28,18,30],[249,196,113],[194,106,223],[255,225,171]]
     ]},
-    prism:{bpm:176,bars:4,colors:[
+    prism:{bars:4,colors:[
       [[15,19,30],[122,229,205],[140,128,250],[250,226,176]],
       [[22,15,34],[231,154,228],[110,153,252],[255,223,145]],
       [[10,21,34],[124,204,248],[117,107,242],[255,221,167]],
       [[19,13,31],[235,165,207],[161,140,251],[255,229,162]]
     ]},
-    vapor:{bpm:96,bars:8,colors:[
+    vapor:{bars:8,colors:[
       [[23,17,40],[142,243,235],[245,145,200],[255,239,190]],
       [[30,16,43],[150,232,245],[237,135,206],[255,235,192]],
       [[20,19,43],[146,239,231],[210,151,248],[255,242,196]]
@@ -140,7 +140,7 @@
       c.setTransform(dpr,0,0,dpr,0,0);
       const time=Math.max(0,+s.elapsed||0), camera=+s.camera||0, angle=+s.angle||0;
       const score=scoreLooks[s.modeId], reduced=!!s.reducedMotion;
-      const beat=Number.isFinite(s.beat)?Math.max(0,s.beat):score?time*score.bpm/60:0;
+      const beat=Number.isFinite(s.beat)?Math.max(0,s.beat):score?time*root.OrbitCatalog.courses[s.modeId].bpm/60:0;
       const [a0,a1,a2]=score?rhythm(beat,s.modeId,reduced):[0,0,0];
       const [ink,primary,secondary,ship]=score?scoreColor(beat,s.modeId,reduced):colorAt(time,s.modeId);
       const phaseBeat=Number.isFinite(s.beat)?((s.beat%1)+1)%1:0;

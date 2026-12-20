@@ -1,4 +1,4 @@
-const {readFileSync}=require('node:fs');const path=require('node:path');
+const {readFileSync,existsSync}=require('node:fs');const path=require('node:path');
 const {chromium}=require('playwright');
 (async()=>{
  const b=await chromium.launch({executablePath:process.env.CHROMIUM_EXECUTABLE||undefined});
@@ -11,7 +11,10 @@ const {chromium}=require('playwright');
     for(const dir of repeat%2?[...args].reverse():args){
      const page=await b.newPage({viewport:{width:w,height:h},deviceScaleFactor:dpr});
      await page.setContent('<canvas style="width:'+w+'px;height:'+h+'px"></canvas>');
-     for(const f of ['orbit-engine.js','orbit-render.js']) await page.addScriptTag({content:readFileSync(path.join(dir,f),'utf8')});
+     for(const f of ['orbit-catalog.js','orbit-engine.js','orbit-render.js']){
+       if(f==='orbit-catalog.js' && !existsSync(path.join(dir,f)))continue; // Compat with pre-catalog baselines.
+       await page.addScriptTag({content:readFileSync(path.join(dir,f),'utf8')});
+     }
      const data=await page.evaluate(()=>{
       const canvas=document.querySelector('canvas'), ctx=canvas.getContext('2d',{alpha:false});
       const draw=OrbitRender.create(canvas).draw, g=OrbitEngine.create('collapse',42);

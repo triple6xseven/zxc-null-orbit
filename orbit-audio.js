@@ -7,42 +7,42 @@
   const m9 = n => chord(n,0,3,7,10,14), M9 = n => chord(n,0,4,7,11,14);
   const six = n => chord(n,0,4,7,9,14), sus = n => chord(n,0,5,7,10,14);
   const dom = n => chord(n,0,4,7,10,14), dim = n => chord(n,0,3,6,10,13);
-  function score(name, kit, key, lead, space, swing, spread, chords, kick, snare, hats, bass, motif, replies) {
-    return {name,kit,key,lead,space,swing,spread,chords,kick,snare,hats,bass,motif,replies};
+  function score(kit, key, lead, space, swing, spread, chords, kick, snare, hats, bass, motif, replies) {
+    return {kit,key,lead,space,swing,spread,chords,kick,snare,hats,bass,motif,replies};
   }
   // Motifs index the current voicing: 0–4 are chord voices; 5–9 the octave above.
   const tracks = {
-    pulse: score('Glass Harbour','wash','silk','glass',.21,.09,.38,
+    pulse: score('wash','silk','glass',.21,.09,.38,
       [m9(42),M9(38),M9(45),sus(40),m9(42),six(45),M9(38),dom(37)],
       [0,8,14],[4,12],[2,6,10,14],[0,6,9,14],[2,7,10,14],[4,2,1,7, 3,6,4,2]),
-    rift: score('Copper Circuit','break','reed','carbon',.16,.13,.31,
+    rift: score('break','reed','carbon',.16,.13,.31,
       [m9(38),M9(41),M9(46),m9(43),m9(38),dim(40),M9(46),sus(45)],
       [0,7,10],[4,12],[2,6,9,11,14],[0,3,7,10,14],[1,6,11,14],[0,4,3,7, 4,2,6,3]),
-    collapse: score('Black Tides','warp','shadow','carbon',.16,.05,.22,
+    collapse: score('warp','shadow','carbon',.16,.05,.22,
       [m9(40),M9(41),m9(45),M9(36),m9(40),dim(44),M9(41),dom(47)],
       [0,6,10,13],[8],[2,5,9,12,15],[0,3,6,11,14],[3,7,10,14],[4,3,7,2, 1,6,4,0]),
-    minute: score('Sunline','wash','silk','reed',.22,.07,.45,
+    minute: score('wash','silk','reed',.22,.07,.45,
       [six(41),M9(44),m9(46),M9(39),six(41),M9(37),M9(44),sus(48)],
       [0,8,12],[4,12],[2,6,10,14],[0,6,8,14],[2,5,10,13],[1,4,7,3, 5,2,8,4]),
-    daily: score('Violet Signal','wash','shadow','glass',.25,.1,.51,
+    daily: score('wash','shadow','glass',.25,.1,.51,
       [m9(43),M9(46),M9(39),sus(41),m9(43),m9(36),M9(39),dom(38)],
       [0,7,12],[8],[2,5,10,13,15],[0,5,9,14],[3,6,11,14],[4,2,3,7, 6,4,1,3]),
-    overdrive: score('Chrome Velocity','break','reed','glass',.13,.14,.33,
+    overdrive: score('break','reed','glass',.13,.14,.33,
       [m9(37),M9(45),M9(40),sus(47),m9(37),m9(42),M9(45),dom(44)],
       [0,6,8,11],[4,12],[2,5,9,11,14],[0,2,6,8,10,14],[1,3,7,10,13,15],[0,2,4,1,7,2, 3,6,4,1,2,5]),
-    singularity: score('Event Horizon','warp','shadow','carbon',.18,.06,.33,
+    singularity: score('warp','shadow','carbon',.18,.06,.33,
       [m9(39),M9(40),dim(45),sus(44),m9(39),M9(35),dim(41),dom(46)],
       [0,3,8,10,13],[4,12],[2,6,9,11,14],[0,3,5,8,11,14],[2,5,7,9,13,15],[0,3,7,2,1,4, 3,6,4,0,5,2]),
-    undertow: score('Tidal Memory','wash','silk','reed',.36,.18,.66,
+    undertow: score('wash','silk','reed',.36,.18,.66,
       [m9(45),M9(41),M9(36),sus(43),m9(45),m9(38),M9(41),dom(40)],
       [0,10],[8],[3,7,10,14],[0,7,10,14],[3,10,15],[4,2,7, 3,1,4]),
-    breakline: score('Split Current','break','reed','carbon',.17,.23,.47,
+    breakline: score('break','reed','carbon',.17,.23,.47,
       [m9(38),M9(46),m9(43),M9(41),m9(38),dim(40),M9(46),dom(45)],
       [0,3,10,14],[4,12],[2,5,7,9,11,14,15],[0,3,7,10,14],[1,5,8,11,14],[4,1,6,3,2, 0,7,4,1,3]),
-    prism: score('Chromatic Sky','warp','silk','glass',.28,.05,.71,
+    prism: score('warp','silk','glass',.28,.05,.71,
       [M9(44),M9(47),m9(41),sus(46),M9(44),six(49),M9(47),dom(51)],
       [0,6,12],[6,14],[3,6,9,12,15],[0,6,12],[2,7,12,15],[2,4,8,4, 1,6,9,3]),
-    vapor: score('Sunset Mall','tape','tines','cassette',.37,.19,.68,
+    vapor: score('tape','tines','cassette',.37,.19,.68,
       [M9(39),m9(43),chord(36,0,4,7,10,13),m9(41),chord(46,0,4,9,10,14),six(39),M9(44),dom(46)],
       [0,10],[8],[3,7,11,15],[0,6,11],[3,7,12],[2,4,1, 4,3,2])
   };
@@ -318,5 +318,7 @@
     }
     return Object.freeze({start,pause:halt,stop:halt,setMuted,hit});
   }
-  root.OrbitAudio=Object.freeze({create,trackName:id=>lookup(id).name});
+  const catalog=root.OrbitCatalog;
+  root.OrbitAudio=Object.freeze({create,scoreIds:Object.freeze(Object.keys(tracks)),
+    trackName:id=>catalog.courses[catalog.has(id)?id:'pulse'].track});
 })(typeof window!=='undefined'?window:globalThis);

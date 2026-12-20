@@ -1,25 +1,28 @@
 /* NULL ORBIT // deterministic motion, choreography and collision. World radius at the ship is 1. */
 (function (root, factory) {
-  const api = factory();
+  const catalog=typeof module==='object'&&module.exports?require('./orbit-catalog.js'):root.OrbitCatalog;
+  const api = factory(catalog);
   if (typeof module === 'object' && module.exports) module.exports = api;
   if (root) root.OrbitEngine = api;
-})(typeof globalThis === 'object' ? globalThis : this, function () {
+})(typeof globalThis === 'object' ? globalThis : this, function (catalog) {
   'use strict';
   const TAU = Math.PI * 2, turnSpeed = 5.15, angularRadius = 0.074, radialRadius = 0.067;
-  const conf = (bpm, goal, entryBeats, exitBeats, wide, narrow, low, high, ramp, drift) =>
-    Object.freeze({bpm, goal, entryBeats, exitBeats, wide, narrow, low, high, ramp, drift});
+  const conf = (id, entryBeats, exitBeats, wide, narrow, low, high, ramp, drift) => {
+    const {bpm,goal}=catalog.courses[id];
+    return Object.freeze({bpm,goal,entryBeats,exitBeats,wide,narrow,low,high,ramp,drift});
+  };
   const modes = Object.freeze({
-    pulse: conf(142, Infinity, 4, 2, 1.75, 1.10, 1.18, 1.88, 85, 0.28),
-    rift: conf(163, Infinity, 3.5, 1.75, 1.57, 0.97, 1.28, 2.03, 75, 0.38),
-    collapse: conf(184, Infinity, 3.5, 1.5, 1.48, 0.89, 1.39, 2.15, 68, 0.48),
-    daily: conf(154, 45, 4, 2, 1.68, 1.04, 1.21, 1.96, 42, 0.32),
-    minute: conf(150, 60, 4, 1.75, 1.7, 1.01, 1.20, 2.00, 57, 0.34),
-    overdrive: conf(202, Infinity, 2.75, 1.5, 1.34, .77, 1.76, 2.84, 48, .72),
-    singularity: conf(218, Infinity, 2.50, 1.25, 1.23, .69, 1.92, 3.22, 38, .92),
-    undertow: conf(128, Infinity, 4.25, 2.50, 1.93, 1.23, 1.14, 1.85, 72, .53),
-    breakline: conf(158, Infinity, 3.50, 1.75, 1.63, .91, 1.32, 2.30, 58, .54),
-    prism: conf(176, Infinity, 4, 8/3, 1.51, .84, 1.49, 2.51, 52, .58),
-    vapor: conf(96, Infinity, 4, 3, 2.10, 1.48, .98, 1.47, 105, .29)
+    pulse: conf('pulse', 4, 2, 1.75, 1.10, 1.18, 1.88, 85, 0.28),
+    rift: conf('rift', 3.5, 1.75, 1.57, 0.97, 1.28, 2.03, 75, 0.38),
+    collapse: conf('collapse', 3.5, 1.5, 1.48, 0.89, 1.39, 2.15, 68, 0.48),
+    daily: conf('daily', 4, 2, 1.68, 1.04, 1.21, 1.96, 42, 0.32),
+    minute: conf('minute', 4, 1.75, 1.7, 1.01, 1.20, 2.00, 57, 0.34),
+    overdrive: conf('overdrive', 2.75, 1.5, 1.34, .77, 1.76, 2.84, 48, .72),
+    singularity: conf('singularity', 2.50, 1.25, 1.23, .69, 1.92, 3.22, 38, .92),
+    undertow: conf('undertow', 4.25, 2.50, 1.93, 1.23, 1.14, 1.85, 72, .53),
+    breakline: conf('breakline', 3.50, 1.75, 1.63, .91, 1.32, 2.30, 58, .54),
+    prism: conf('prism', 4, 8/3, 1.51, .84, 1.49, 2.51, 52, .58),
+    vapor: conf('vapor', 4, 3, 2.10, 1.48, .98, 1.47, 105, .29)
   });
   const lerp = (a,b,t) => a+(b-a)*t;
   function wrap(a) { return a - TAU * Math.floor((a + Math.PI) / TAU); }
