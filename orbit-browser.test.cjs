@@ -79,6 +79,7 @@ const builtStatus=(text,state)=>assert.ok(text.includes('Build '+catalog.build+'
  const mute=p.locator('#sound'), initial=await mute.getAttribute('aria-pressed');await mute.click();assert.notEqual(await mute.getAttribute('aria-pressed'),initial);await mute.click();assert.equal(await mute.getAttribute('aria-pressed'),initial);
  await p.locator('#start').click();await p.waitForFunction(()=>document.body.dataset.state==='playing'&&parseFloat(document.querySelector('#elapsed').textContent)>0.1);
  assert.deepEqual(await zoomGuard(),[true,'none']);
+ assert.equal(await p.locator('#runHint').isVisible(),true);
  if(dev.touch){
   const s=await c.newCDPSession(p);
   const scale=await p.evaluate(()=>visualViewport.scale);
@@ -103,7 +104,7 @@ const builtStatus=(text,state)=>assert.ok(text.includes('Build '+catalog.build+'
   await s.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
   await p.waitForFunction(()=>!document.querySelector('[data-turn="1"]').classList.contains('is-held'));await s.detach();
  }else {await p.keyboard.down('ArrowLeft');await p.waitForFunction(()=>document.querySelector('[data-turn="-1"]').classList.contains('is-held'));await p.keyboard.up('ArrowLeft');await p.waitForFunction(()=>!document.querySelector('[data-turn="-1"]').classList.contains('is-held'));}
- await p.locator('#pause').click();assert.equal(await state(),'paused');assert.deepEqual(await zoomGuard(),[false,'auto']);const frozen=await t();await assertIdle();assert.equal(await t(),frozen);
+ await p.locator('#pause').click();assert.equal(await state(),'paused');assert.deepEqual(await zoomGuard(),[false,'auto']);assert.equal(await p.locator('#runHint').isVisible(),false);const frozen=await t();await assertIdle();assert.equal(await t(),frozen);
  if(out)await p.screenshot({path:path.join(out,'paused-'+dev.name+'.png')});
  await p.locator('#start').click();await p.waitForFunction(v=>document.body.dataset.state==='playing'&&parseFloat(document.querySelector('#elapsed').textContent)>v+.06,frozen);
  if(!dev.touch){await p.keyboard.press('Escape');assert.equal(await state(),'paused');await p.locator('#start').click();

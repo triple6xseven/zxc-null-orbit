@@ -121,6 +121,22 @@ for (const mode of modes) {
     assert.deepEqual(list('2026-12-20'), list('2026-12-20'), 'UTC date-key reproducibility');
     assert.notDeepEqual(list('2026-12-20'), list('2026-12-21'), 'consecutive date-key variation');
   }
+  if (!Number.isFinite(E.modes[mode].goal)) {
+    for (const seed of [0,42,314159,20261220]) {
+      const lesson=E.create(mode,seed);
+      let old=lesson.next();
+      assert.ok(edge(old,-1)>3.3,mode+': no immediate collision at start');
+      assert.equal(E.hit(old,old.time,0),false,mode+': initial line crosses first gate safely');
+      for(let gate=1;gate<=3;gate++){
+        const next=lesson.next();
+        // A slower decision model than the automated game pilot: wait 350ms
+        // after the old turn clears, then steer at only 80% effective speed.
+        const usable=edge(next,-1)-edge(old,1)-.35-Math.abs(wrap(next.angle-old.angle))/(E.turnSpeed*.8);
+        assert.ok(usable>.6,mode+': early course must allow a deliberate turn');
+        old=next;
+      }
+    }
+  }
   const probe = E.create(mode, 314159);
   let sample = Array.from({length: 80}, () => probe.next());
   if (Number.isFinite(E.modes[mode].goal)) sample = sample.filter(g => g.time <= E.modes[mode].goal);

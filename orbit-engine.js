@@ -50,8 +50,8 @@
     const s = Math.max(0, Math.min(1, (x-a)/(b-a)));
     return s*s*(3-2*s);
   }
-  // Existing levels use their original absolute camera; new themes add their own authored motion.
-  function camera(mode,t) {
+  // Raw camera profiles remain the same. In endless modes they fade in with the opening.
+  function baseCamera(mode,t) {
     const p = profile(mode);
     if (mode === 'undertow') {
       const beat=t*p.bpm/60;
@@ -78,6 +78,10 @@
     const reversals=aggressive ? .94*Math.sin(beat*TAU/24)+.34*Math.sin(beat*TAU/11)
       : mode==='collapse' ? .47*Math.sin(beat*TAU/26) : 0;
     return p.drift*(base+reversals);
+  }
+  function camera(mode,t) {
+    const value=baseCamera(mode,t);
+    return Number.isFinite(profile(mode).goal) ? value : value*smoothRange(t,3.8,14);
   }
   // The rendered ring is a circular band centered at this radius. Angles are always world space.
   function radius(r,t) { return 1+(r.time-t)*r.speed; }
@@ -162,7 +166,7 @@
     }
     return Object.freeze({next,mode,seed:seed32(seed)});
   }
-  function create(mode, seed) {
+  function createOriginal(mode, seed) {
     const p=profile(mode);
     if (Object.prototype.hasOwnProperty.call(choreography, mode)) {
       return authoredCourse(mode,p,choreography[mode],seed);
@@ -200,6 +204,50 @@
       last=ring; i++; return ring;
     }
     return Object.freeze({next,mode,seed:seed32(seed)});
+  }
+  // A short, repeatable lesson before the endless course opens up: hold,
+  // follow one direction, then make the first clear reversal. After it fades,
+  // the original chart supplies the exact cadence and relative turns.
+  const lessonTurns=Object.freeze([0,1.075,.85,-1.13,-.84,1.18,.92,-1.23,-.83,1.23,.90,-1.14]);
+  function create(mode,seed) {
+    const p=profile(mode), original=createOriginal(mode,seed);
+    if (Number.isFinite(p.goal)) return original;
+    const quarter=15/p.bpm;
+    const hand=randomFor(seed32(seed)^0x4f524254)()<.5 ? -1 : 1;
+    let previous=null, originalPrevious=null, i=0;
+    function next() {
+      const wall=original.next();
+      const entry=1-smoothRange(i,0,10);
+      let ring=wall, time=Math.ceil(3.6/quarter)*quarter, angle=0;
+      if (previous) {
+        const originalInterval=wall.time-originalPrevious.time;
+        const lift=1-smoothRange(i,2,12);
+        // Keep gate centers on quarter beats, even while the opening breathes.
+        const newInterval=lerp(originalInterval,Math.max(2.02,originalInterval),lift);
+        time=previous.time+Math.ceil(newInterval/quarter-1e-8)*quarter;
+        const originalTurn=wrap(wall.angle-originalPrevious.angle);
+        const style=smoothRange(i,3,10);
+        const turn=lerp(hand*(lessonTurns[i]||0),originalTurn,style);
+        if (entry>0) {
+          const gap=lerp(wall.gap,2.22,entry), speed=lerp(wall.speed,.94,entry);
+          const thickness=lerp(wall.thickness,.18,entry);
+          ring={...wall,time,gap,speed,thickness};
+          const free=time-halfWindow(ring)-(previous.time+halfWindow(previous));
+          // Movement starts after the last wall clears; keep a reaction budget
+          // plus physical travel at 86% of player speed. No collision exception.
+          const maximum=Math.max(0,(free-lerp(.16,.63,entry))*turnSpeed*.86);
+          angle=wrap(previous.angle+Math.sign(turn)*Math.min(maximum,Math.abs(turn)));
+        } else {
+          angle=wrap(previous.angle+originalTurn);
+        }
+      } else {
+        ring={...wall,gap:2.22,speed:.94,thickness:.18};
+      }
+      previous={...ring,time,angle};
+      originalPrevious=wall; i++;
+      return previous;
+    }
+    return Object.freeze({next,mode,seed:original.seed});
   }
   return Object.freeze({modes,turnSpeed,angularRadius,radialRadius,create,phase,camera,
     radius,halfWindow,inDanger,hit,wrap,seed32});

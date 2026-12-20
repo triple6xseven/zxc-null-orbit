@@ -46,7 +46,103 @@
       [M9(39),m9(43),chord(36,0,4,7,10,13),m9(41),chord(46,0,4,9,10,14),six(39),M9(44),dom(46)],
       [0,10],[8],[3,7,11,15],[0,6,11],[3,7,12],[2,4,1, 4,3,2])
   };
-  const maxVoices=48, level=.67, TAU=2*Math.PI;
+  // Each measure is [held chord pitches, bass root, scored lead notes].
+  // Lead events use [sixteenth-note position, MIDI pitch, length in sixteenths, accent].
+  // These four charts are authored phrases, not pitch draws from the generic mode router.
+  const charts = {
+    vapor: {
+      mix:.80, bass:'sub', keys:'tines', lead:'cassette', shape:'late', tempo:'half',
+      bars:[
+        [[55,62,65,70],39,[[2,70,2.4,1],[6,67,3.8,.85],[13,65,2.6,.72]]],
+        [[55,62,65,70],43,[[3,67,3.8,1],[11,70,4.2,.81]]],
+        [[55,62,63,70],36,[[1,72,5.3,1],[9,70,2.3,.81],[13,67,2.0,.76]]],
+        [[56,60,63,67],41,[[4,65,5.7,1],[12,63,3.1,.71]]],
+        [[55,62,65,69],46,[[2,70,2.4,1],[6,67,3.8,.85],[13,65,2.6,.72]]],
+        [[55,62,65,70],39,[[3,67,3.8,1],[11,70,4.2,.81]]],
+        [[55,60,63,70],44,[[1,72,5.3,1],[9,75,3.8,.84]]],
+        [[56,62,65,72],46,[[3,74,2.2,.90],[7,72,2.5,.84],[13,70,2.7,.76]]],
+        [[55,63,67,70],44,[[2,67,4.2,.81],[9,70,6.3,1]]],
+        [[55,62,65,70],43,[[6,74,3.4,1],[12,72,3.4,.74]]],
+        [[55,62,63,70],36,[[1,70,6.6,1],[11,67,4.4,.82]]],
+        [[56,62,65,72],46,[[3,65,3,.80],[11,67,4.6,.88]]],
+        [[55,62,65,70],39,[[2,70,3.9,.76],[9,67,6.4,.67]]],
+        [[55,62,63,70],36,[[3,65,6.2,.69]]],
+        [[56,60,63,67],41,[[5,63,6.1,.72]]],
+        [[56,62,65,72],46,[[7,65,2.5,.78],[11,67,4.1,.86]]]
+      ]
+    },
+    undertow: {
+      mix:.87,bass:'sub',keys:'shadow',lead:'reed',shape:'dub',tempo:'stepped',
+      bars:[
+        [[55,60,64,71],45,[[5,64,4.5,1],[12,67,2.2,.73]]],
+        [[53,57,64,67],41,[[2,69,6.3,1],[12,64,3,.75]]],
+        [[55,59,64,67],36,[[7,62,4.2,.84],[14,64,2.2,.76]]],
+        [[55,59,62,69],43,[[4,67,7.3,.80]]],
+        [[55,60,64,71],45,[[5,64,4.5,1],[12,67,2.2,.73]]],
+        [[53,57,64,67],41,[[2,69,6.3,1],[12,72,3,.79]]],
+        [[55,59,64,67],36,[[7,71,3.9,.86],[13,67,3,.80]]],
+        [[55,59,62,69],43,[[3,64,7.1,1]]],
+        [[53,57,60,64],38,[[6,69,6.8,.85]]],
+        [[55,59,62,67],40,[[2,71,4,.97],[10,67,4.7,.73]]],
+        [[55,59,64,67],36,[[3,64,3.3,.91],[9,62,3.5,.78]]],
+        [[55,59,62,69],43,[[5,59,6.1,.79]]],
+        [[55,60,64,71],45,[[8,64,6.5,.72]]],
+        [[53,57,64,67],41,[]],
+        [[53,57,60,64],38,[[5,67,6.5,.83]]],
+        [[55,59,62,69],43,[[4,62,4.1,.77],[11,64,4.2,.82]]]
+      ]
+    },
+    pulse: {
+      mix:.77,bass:'sub',keys:'silk',lead:'tines',shape:'air',tempo:'drive',
+      bars:[
+        [[57,61,64,68],42,[[3,73,3.2,1],[8,76,1.9,.90],[12,78,3.8,1]]],
+        [[57,61,64,69],38,[[2,76,3.6,.87],[9,73,4,.94]]],
+        [[57,61,64,71],45,[[3,73,3.2,1],[8,76,1.9,.90],[12,81,3.8,1]]],
+        [[56,59,62,66],40,[[2,78,3.3,.87],[8,76,2.4,.83],[13,71,2.6,.80]]],
+        [[57,61,64,68],42,[[3,73,3.2,1],[8,76,1.9,.90],[12,78,3.8,1]]],
+        [[57,61,64,69],38,[[2,76,3.6,.87],[9,73,4,.94]]],
+        [[57,61,64,71],45,[[3,73,3.2,1],[8,76,1.9,.90],[12,83,3.8,1]]],
+        [[56,59,62,66],40,[[1,81,3,.84],[7,78,3.2,.88],[13,76,2.2,.77]]],
+        [[54,57,61,64],47,[[5,76,2.8,.86],[10,73,4.7,.88]]],
+        [[56,59,62,66],40,[[2,71,4.1,.86],[10,74,3.4,.76]]],
+        [[57,61,64,71],45,[[3,73,3.2,.96],[8,76,2,.81],[12,81,3.8,.96]]],
+        [[53,59,61,68],37,[[3,80,4,.86],[11,76,4.7,.79]]],
+        [[57,61,64,68],42,[[5,73,7.3,.78]]],
+        [[57,61,64,69],38,[[5,76,6.3,.76]]],
+        [[57,61,64,71],45,[]],
+        [[53,59,61,68],37,[[7,73,3.1,.78],[12,71,3.6,.73]]]
+      ]
+    },
+    rift: {
+      mix:.75,bass:'shadow',keys:'reed',lead:'carbon',shape:'cut',tempo:'break',
+      bars:[
+        [[53,57,60,64],38,[[2,62,1.6,1],[5,65,1.8,.84],[11,64,3.5,.88]]],
+        [[53,57,60,64],38,[[3,62,3.6,1],[10,69,1.7,.92],[14,67,1.5,.78]]],
+        [[53,57,60,65],46,[[2,65,1.6,1],[5,69,1.8,.84],[11,67,3.5,.88]]],
+        [[55,58,62,65],43,[[2,62,3.7,.91],[12,58,3.1,.80]]],
+        [[53,57,60,64],38,[[2,62,1.6,1],[5,65,1.8,.84],[11,64,3.5,.88]]],
+        [[53,57,60,64],38,[[3,62,3.6,1],[10,69,1.7,.92],[14,67,1.5,.78]]],
+        [[53,57,60,65],46,[[2,65,1.6,1],[5,69,1.8,.84],[11,72,3.5,.94]]],
+        [[55,61,64,70],45,[[2,70,2.9,1],[9,67,2.3,.77],[13,64,2.3,.80]]],
+        [[53,57,60,64],41,[[4,72,3.5,.96],[11,69,3.1,.81]]],
+        [[55,57,62,64],45,[[7,67,2.1,1],[12,64,3.5,.75]]],
+        [[53,57,60,65],46,[[2,65,4.4,1],[10,60,3.4,.81]]],
+        [[55,61,64,70],45,[[3,61,2.8,.95],[9,64,2.9,.81],[13,67,2.2,.82]]],
+        [[53,57,60,64],38,[[5,62,4.4,.84]]],
+        [[53,57,60,64],38,[]],
+        [[55,58,62,65],43,[[4,67,4.6,.81]]],
+        [[55,61,64,70],45,[[7,64,2.8,.85],[12,61,3.1,.75]]]
+      ]
+    }
+  };
+  for(const [id,chart] of Object.entries(charts))tracks[id].chart=chart;
+  const pockets = {
+    half:{kick:[0,10],snare:[8],hats:[3,7,11,15],bass:[0,6,11],light:[0,8],swing:.17},
+    stepped:{kick:[0,7,10],snare:[8],hats:[2,6,10,14],bass:[0,5,10,14],light:[0,8],swing:.095},
+    drive:{kick:[0,8,11],snare:[4,12],hats:[2,6,10,14],bass:[0,3,8,14],light:[0,8],swing:.065},
+    break:{kick:[0,3,7,10],snare:[4,12],hats:[2,5,7,9,13,15],bass:[0,3,7,10,14],light:[0,12],swing:.19}
+  };
+  const maxVoices=48, level=.60, TAU=2*Math.PI;
   const harmonics = {
     silk:[.86,.19,.075,.025,.052,.019,.008,.003],
     shadow:[.76,.42,.18,.025,-.054,-.032,.016,.006],
@@ -192,39 +288,43 @@
     function harmonyAt(score,bar) {
       const cycle=bar%32;return score.chords[(cycle%8+(cycle>=16?4:0))%score.chords.length];
     }
-    function vaporStep(i,t) {
-      const score=tracks.vapor, bar=Math.floor(i/16), s=i%16, section=bar%32, answer=bar%4>=2;
-      const c=harmonyAt(score,bar), dimmed=section>=24&&section<28, lift=section>=8&&section<24;
-      const off=t+(s%2?st*score.swing:0);
-      if(score.kick.includes(s)&&(!dimmed||s===0)&&!(s===10&&bar%2))drum(off,'kick',s===0?.73:.41);
-      if(s===8&&!dimmed)drum(t+.021,'snare',bar%2?.54:.49,-.13);
-      if(lift&&s===15&&bar%4===3)drum(off,'snare',.25,-.17);
-      if(!dimmed&&score.hats.includes(s))drum(off,s===15&&answer?'open':'hat',s===7?.138:.088,-.13);
-      if(score.bass.includes(s)&&(!dimmed||s===0)) {
-        const subst=s===0?(bar%8===5?4:0):s===6?2:1, raw=c.root+(subst===4?4:c.notes[subst]);
-        let m=raw;while(m>48)m-=12;while(m<35)m+=12;
-        note(off,m,st*(s===0?5.4:s===6?3.7:3.1),s===0?.235:.159,'sub',.028,.24,.63,[run.bus]);
+    function authoredStep(chart,i,t) {
+      const bar=Math.floor(i/16),s=i%16,n=bar%16, cycle=bar%32;
+      const pocket=pockets[chart.tempo], [keys,root,hook]=chart.bars[n], mix=chart.mix;
+      const quiet=n>=12&&n<15, open=n>=8&&n<12, reprise=cycle>=16, tape=chart.shape==='late', dub=chart.shape==='dub';
+      const off=t+(s%2?st*pocket.swing:0);
+      if((quiet?pocket.light:pocket.kick).includes(s)&&!(tape&&s===10&&n%2))drum(off,'kick',(s===0?.73:.51)*mix);
+      if(pocket.snare.includes(s)&&(!quiet||n===14))drum(t+(tape?.021:0),'snare',(s===12?.64:.58)*mix,tape?-.11:0);
+      if(!quiet&&pocket.hats.includes(s))drum(off,s===14&&open?'open':'hat',(s%4===2?.165:.114)*mix,tape?-.13:0);
+      if(open&&s===15&&n%4===3)drum(off,'snare',.24*mix,.02);
+      if((quiet?[0]:pocket.bass).includes(s)) {
+        const pitch=s===0?root:s>=12&&n%4===3?root-2:s===7||s===10?root+7:root;
+        let m=pitch;while(m>47)m-=12;while(m<35)m+=12;
+        note(off,m,st*(quiet?9:s===0?2.45:chart.tempo==='break'?1.43:2.8),(.23+(s===0?.04:0))*mix,chart.bass,.025,.21,.53,[run.bus]);
       }
-      if(s===0||s===10&&bar%2===1&&!dimmed) {
-        const v=bar%4<2?[1,2,3,4]:[0,1,3,4], count=s===0?4:3;
-        for(let k=0;k<count;k++) {
-          const m=voice(c,v[k],k===0?51:55,k===0?64:74);
-          const stereo=k%2===0?run.left:run.right;
-          note(t+k*.023,m,st*(s===0?14.1:5.35),s===0?.105:.065,'tines',.014,.38,.27,[stereo,run.send],k%2?1.7:-1.35);
-        }
+      const chordHit=s===0&&(!dub||quiet)||dub&&s===5&&!quiet||s===10&&open&&n%2===1;
+      if(chordHit) for(let k=0;k<keys.length;k++) {
+        const spread=k%2===0?run.left:run.right;
+        const chordLen=quiet?14.1:tape?13.5:dub?5.4:10.4;
+        const amp=(quiet?.054:s===10?.045:tape?.082:dub?.070:.072)*mix;
+        note(t+k*(tape?.021:.008),keys[k],st*chordLen,amp,chart.keys,tape?.012:dub?.04:.053,
+          tape?.38:.22,dub?.34:.46,[spread,run.send],tape?(k%2?1.7:-1.35):0);
       }
-      const m=score.motif.indexOf(s);
-      // Sparse call/answer, held rather than beeping on every subdivision.
-      if(m>=0&&(!dimmed||m===2)&&!(m===0&&bar%2===1)&&!(m===1&&!lift&&bar%4===0)) {
-        const midi=voice(c,score.replies[(answer?3:0)+m],60,76);
-        const length=st*(m===2?5.9:4.65);
-        note(off,midi,length,.082,'cassette',.088,.26,.56,[run.right,run.send],-4.1);
-        note(off+.028,midi,length*.94,.034,'cassette',.125,.23,.61,[run.left,run.send],5.2);
+      for(const [position,midi,duration,velocity] of hook) {
+        if(position!==s)continue;
+        // A recurring lead and an answering half, then a smaller bridge with real rests.
+        const length=st*duration*(quiet?1.17:1);
+        const amplitude=(quiet?.080:tape?.115:dub?.126:.119)*mix*velocity;
+        const answer=reprise&&open&&duration>3.9;
+        note(off,midi,length,amplitude,chart.lead,tape?.079:dub?.037:.017,.16,tape?.66:.43,
+          [run.right,run.send],tape?-4.1:0);
+        if(tape||answer)note(off+.032,midi+(answer&&!tape?12:0),length*.94,amplitude*.39,chart.lead,
+          .092,.18,.52,[run.left,run.send],tape?5.1:0);
       }
     }
     function playStep(i,t) {
       const score=scoreNow, bar=Math.floor(i/16), s=i%16, cycle=bar%32, sub=cycle%8;
-      if(score===tracks.vapor){vaporStep(i,t);return;}
+      if(score.chart){authoredStep(score.chart,i,t);return;}
       const bridge=cycle>=24&&cycle<28, lift=cycle>=8&&!bridge, resolve=cycle>=28, breakout=cycle>=16&&cycle<24;
       const c=harmonyAt(score,bar), previous=harmonyAt(score,Math.max(0,bar-1));
       const swung=t+(s%2?st*score.swing:0), accent=s%4===0?1:.76;
@@ -299,9 +399,11 @@
         // A quiet bed rehydrates the sustained harmony on mid-bar resume.
         // The beat grid is never moved, and no skipped drums are replayed.
         if(!muted&&elapsed>.2&&next%16>2) {
-          const chord=harmonyAt(scoreNow,Math.floor(next/16));
-          note(ctx.currentTime+.016,voice(chord,1,55,67),.49,.045,scoreNow.key,.058,.18,.60,[run.left,run.send]);
-          note(ctx.currentTime+.041,voice(chord,3,58,71),.42,.04,scoreNow.key,.075,.15,.57,[run.right,run.send]);
+          const bar=Math.floor(next/16), chart=scoreNow.chart;
+          const chord=harmonyAt(scoreNow,bar), held=chart?chart.bars[bar%16][0]:null;
+          const key=chart?chart.keys:scoreNow.key;
+          note(ctx.currentTime+.016,held?held[1]:voice(chord,1,55,67),.49,.045,key,.058,.18,.60,[run.left,run.send]);
+          note(ctx.currentTime+.041,held?held[2]:voice(chord,3,58,71),.42,.04,key,.075,.15,.57,[run.right,run.send]);
         }
         tick();timer=setInterval(tick,28);return true;
       } catch(_) {if(revision===token)halt();return false;}
@@ -314,7 +416,7 @@
       if(muted||!ctx||ctx.state!=='running'||ctx.currentTime-lastCue<.11||(typeof document!=='undefined'&&document.hidden))return;
       const t=ctx.currentTime+.004;lastCue=t;
       const pitches=success?[69,76,81]:[49,44];
-      pitches.forEach((m,i)=>note(t+i*.061,m,.23+i*.028,i===0?.11:.069,success?'glass':'shadow',.012,.09,.42,[master]));
+      pitches.forEach((m,i)=>note(t+i*.061,m,.23+i*.028,i===0?.072:.045,success?'glass':'shadow',.012,.09,.42,[master]));
     }
     return Object.freeze({start,pause:halt,stop:halt,setMuted,hit});
   }

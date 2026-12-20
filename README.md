@@ -63,6 +63,11 @@ npm install --no-save playwright
 npx playwright install chromium
 node orbit-browser.test.cjs .
 node orbit-win.test.cjs .
+node orbit-opening.test.cjs .
 ```
 
 These cover browser interaction, menu/pause rendering and successful runs in both finite challenges through normal controls. Use `node orbit-render.bench.cjs ../baseline .` to compare CPU time spent preparing Canvas frames across two local copies. See [PERFORMANCE.md](PERFORMANCE.md) for what the benchmark does and does not measure.
+
+### Opening and soundtrack pass (04.6)
+
+Endless courses teach the first turn before ramping back to their usual pace. The lit indicator shows the next gap; future walls can be read farther out. Existing personal bests are retained, though older endless runs used a different opening. Daily Run and 60 Seconds keep the same gate sequences. Several scores use new lead lines and revised mixes; preview them from the course selector.

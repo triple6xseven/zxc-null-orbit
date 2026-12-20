@@ -230,3 +230,6 @@ body[data-state=menu] .deck-foot .build-line{line-height:1.2}
   body[data-state=menu] #start{min-height:41px}
   body[data-state=menu] .deck-foot{margin-top:4px}
 }
+
+.run-hint{position:fixed;z-index:2;left:50%;bottom:calc(var(--bottom) + 52px);transform:translateX(-50%);margin:0;max-width:calc(100% - 24px);width:max-content;padding:6px 10px;border:1px solid #83838e66;border-radius:20px;background:#11111bdc;color:#f2eee9;font:550 11px/1.35 var(--sans);text-align:center;pointer-events:none}
+.run-hint[hidden]{display:none}

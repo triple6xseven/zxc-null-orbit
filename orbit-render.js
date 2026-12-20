@@ -70,6 +70,15 @@
     return mixPalette(a,b,mix);
   }
   const rgba=(c,a)=>'rgba('+c+','+a+')';
+  // This lens never touches the maximum contact footprint of any gate.
+  // Continuous slope at the join preserves the incoming wall's visual speed.
+  const approach=(radius,exactUntil)=>radius<=exactUntil?radius:
+      exactUntil+(3.10-exactUntil)*(-Math.expm1(-(radius-exactUntil)/(3.10-exactUntil)));
+  function dangerEnd(ring) {
+    return ring.time+(root.OrbitEngine?.halfWindow
+      ?root.OrbitEngine.halfWindow(ring)
+      :(ring.thickness*.5+.067)/ring.speed);
+  }
   // A softened hexagon with exact radial-ray intersection; no sprites or layers jump at vertices.
   function hexRay(a) {
     const wave=((a+Math.PI*24+SIDE/2)%SIDE+SIDE)%SIDE-SIDE/2;
@@ -138,8 +147,12 @@
     function draw(s) {
       if(viewportDirty)size();
       c.setTransform(dpr,0,0,dpr,0,0);
-      const time=Math.max(0,+s.elapsed||0), camera=+s.camera||0, angle=+s.angle||0;
+      const time=Math.max(0,+s.elapsed||0), angle=+s.angle||0;
       const score=scoreLooks[s.modeId], reduced=!!s.reducedMotion;
+      const active=s.status==='playing'||s.status==='paused';
+      const menu=s.status==='menu';
+      // Make the first gates readable before camera motion starts to build.
+      const camera=reduced?0:(+s.camera||0)*(menu?1:smooth(1.6,7,time));
       const beat=Number.isFinite(s.beat)?Math.max(0,s.beat):score?time*root.OrbitCatalog.courses[s.modeId].bpm/60:0;
       const [a0,a1,a2]=score?rhythm(beat,s.modeId,reduced):[0,0,0];
       const [ink,primary,secondary,ship]=score?scoreColor(beat,s.modeId,reduced):colorAt(time,s.modeId);
@@ -235,7 +248,7 @@
       const rush=s.modeId==='overdrive'||s.modeId==='singularity';
       c.save();c.translate(cx,cy);c.rotate(camera);
       if(rush && !s.reducedMotion && s.status==='playing'){
-        const scale=1+breath*(s.modeId==='singularity'?.043:.029);
+        const scale=1+smooth(6,12,time)*breath*(s.modeId==='singularity'?.043:.029);
         c.scale(scale,scale);
       }
       function arc(radius,points,move){
@@ -267,28 +280,43 @@
         dotAt(1.035,dir,ray,i%3===0?3.5:1.6,.9,rgba(primary,i%3===0?.37:.16));
       }
       const rings=s.rings||[],maxR=(Math.hypot(W,H)/2+R*.8)/(R*APOTHEM);
-      // Compress only the far field: earlier telegraphs, exact geometry near impact.
-      const distance=radius=>rush&&radius>1.55?1.55+2.55*(-Math.expm1(-(radius-1.55)/2.55)):radius;
-      // Draw far to near (the generator is ordered by encounter time).
+      const nextIdx=menu?-1:rings.findIndex(ring=>dangerEnd(ring)>=time);
+      // Draw far to near (the generator is ordered by encounter time). Only
+      // incoming outer space is compressed; at contact both edges are exact.
       for(let i=rings.length-1;i>=0;i--){
-        const ring=rings[i],until=ring.time-time,mid=1+until*ring.speed;
-        if(!Number.isFinite(mid)||mid<=0||distance(mid)>maxR)continue;
-        const half=ring.thickness*.5,inner=distance(Math.max(.006,mid-half)),outer=distance(mid+half);
-        const fade=smooth(.08,.51,mid)*(1-smooth(rush?1.9:1.7,rush?2.75:2.5,until));
+        const ring=rings[i], until=ring.time-time, mid=1+until*ring.speed;
+        if(!Number.isFinite(mid)||mid<=0)continue;
+        const half=ring.thickness*.5, end=menu?Infinity:dangerEnd(ring);
+        const identity=Math.max(1.40,1+ring.thickness+(root.OrbitEngine?.radialRadius||.067)+.03);
+        const distance=menu?(radius=>rush&&radius>1.55?1.55+2.55*(-Math.expm1(-(radius-1.55)/2.55)):radius):
+          radius=>approach(radius,identity);
+        if(distance(mid)>maxR)continue;
+        const inner=distance(Math.max(.006,mid-half)),outer=distance(mid+half);
+        const focus=i===nextIdx
+          ?(i===0?1:smooth(dangerEnd(rings[i-1]),dangerEnd(rings[i-1])+.18,time))
+          :time>end&&time-end<.18?1-smooth(0,.18,time-end):0;
+        const post=time>end?1-.83*smooth(0,.23,time-end):1;
+        const fade=smooth(.08,.51,mid)*post*(1-smooth(menu?(rush?1.9:1.7):2.9,menu?(rush?2.75:2.5):4.4,until));
         if(fade<=.002)continue;
-        const near=1-smooth(.25,1.75,until), strength=fade*(.41+.48*near);
+        const near=1-smooth(.25,1.75,until);
+        const strength=fade*(menu?.41+.48*near:.35+.27*near+.27*focus);
         let shape=geometry.get(ring);
         if(!shape){shape=wallGeometry(ring);geometry.set(ring,shape);}
         c.beginPath();arc(outer,shape.forward,true);arc(inner,shape.reverse,false);c.closePath();
         const film=c.createLinearGradient(-outer*R,-outer*R,outer*R,outer*R);
         film.addColorStop(0,rgba(primary,strength*.81));film.addColorStop(.58,rgba(secondary,strength*.77));
         film.addColorStop(1,rgba(primary,strength*.43));c.fillStyle=film;c.fill();
-        line(inner,shape.forward,rgba(primary,strength),Math.max(1,R*.019));
+        line(inner,shape.forward,rgba(primary,strength),Math.max(1,R*(.019+.004*focus)));
         line(outer,shape.forward,rgba(secondary,strength*.85),1.05);
         // Foil glints close to the two rim terminals, confined to the solid band.
         for(const glow of shape.glints)line(inner+half*.27,glow,rgba('255,246,211',strength*.78),1.05);
         // Flat, brighter terminal bars make it unambiguous which segment is the opening.
-        for(const {dir,ray} of shape.tips)dotAt(inner,dir,ray,(outer-inner)*R*ray,Math.max(1.4,R*.036),rgba(primary,fade*.95));
+        for(const {dir,ray} of shape.tips){
+          dotAt(inner,dir,ray,(outer-inner)*R*ray,Math.max(1.4,R*.036),
+            rgba(primary,fade*(menu?.95:.63+.32*focus)));
+          if(focus>.02&&!menu)dotAt(inner,dir,ray,Math.min((outer-inner)*R*ray,R*.15),
+            Math.max(1.4,R*.022),rgba('249,255,230',fade*focus*.88));
+        }
       }
       // Central record spindle, cut-outs and asymmetric logo form a stable fixation point.
       c.beginPath();arc(.53,whole,true);c.closePath();c.fillStyle='rgb('+ink+')';c.fill();
@@ -327,6 +355,17 @@
         c.strokeStyle=rgba(primary,.87);c.lineWidth=Math.max(1.1,R*.024);c.lineJoin='round';
         c.beginPath();c.moveTo(-.19*R,.1*R);c.lineTo(-.085*R,-.105*R);c.lineTo(.015*R,.098*R);
         c.lineTo(.119*R,-.106*R);c.moveTo(.132*R,.094*R);c.lineTo(.195*R,-.036*R);c.stroke();c.restore();
+      }
+      // A single, non-colliding guide just inside the rail points through the
+      // current gap. It stays on-screen even when the real wall is still distant.
+      if(active && nextIdx>=0){
+        const gate=rings[nextIdx], r=R*.77*hexRay(gate.angle), n=clamp(R*.092,4.2,9);
+        c.save();c.rotate(gate.angle);c.translate(r,0);
+        c.lineCap='round';c.lineJoin='round';
+        c.beginPath();c.moveTo(-n*.34,-n*.68);c.lineTo(n*.43,0);c.lineTo(-n*.34,n*.68);
+        c.lineWidth=Math.max(4,n*.79);c.strokeStyle='#152028';c.stroke();
+        c.lineWidth=Math.max(2.15,n*.38);c.strokeStyle='#f9ffe6';c.stroke();
+        c.restore();
       }
       // Player: bright hull spans the same radial and angular sizes as its contact envelope.
       const playerRay=hexRay(angle), orbit=(Number.isFinite(s.playerRadius)?s.playerRadius:1)*R*playerRay;

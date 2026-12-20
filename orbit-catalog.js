@@ -28,7 +28,7 @@
   const collections=Object.freeze([
     group('signal','New Courses'),group('arcade','Arcade'),group('trial','Challenges',['minute','daily'])
   ]);
-  const build='04.5';
+  const build='04.6';
   const has=(id)=>typeof id==='string' && Object.prototype.hasOwnProperty.call(courses,id);
   const numberOf=(version)=>typeof version==='string' && /^\d{1,3}\.\d{1,3}$/.test(version)
     ? version.split('.').reduce((n,part)=>n*1000+Number(part),0) : null;

@@ -4,7 +4,7 @@
   const $ = (s) => document.querySelector(s);
   const arena = $('#arena'), start = $('#start'), pauseButton = $('#pause'), restart = $('#restart'), sound = $('#sound');
   const elapsedOut = $('#elapsed'), bestOut = $('#best'), phaseOut = $('#phase'), statusOut = $('#status');
-  const modeTitle = $('#modeTitle');
+  const modeTitle = $('#modeTitle'), runHint = $('#runHint');
   const buildStatus = $('#buildStatus'), buildUpdate = $('#buildUpdate'), build=catalog.build;
   const trackTitle=$('#trackTitle'), modeInfo=$('#modeInfo'), previewButton=$('#previewTrack');
   const menu=window.OrbitMenu.mount($('#courseControls'),catalog);
@@ -104,6 +104,7 @@
   function show(next, detail) {
     status = next;
     document.body.dataset.state = next;
+    runHint.hidden = next !== 'playing' || elapsed >= 12;
     setRunZoomGuard(next==='playing');
     clearInput(); accumulator = 0; last = null;
     statusOut.textContent = detail || stateText[next];
@@ -202,6 +203,7 @@
       updateBuildStatus();
     }
     elapsed = Math.min(mode().goal, elapsed + dt);
+    if(elapsed >= 12 && !runHint.hidden)runHint.hidden = true;
     angle = wrap(angle + dir * E.turnSpeed * dt);
     prepareRings();
     for (const ring of rings) {
