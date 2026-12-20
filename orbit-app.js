@@ -5,11 +5,12 @@
   const arena = $('#arena'), start = $('#start'), pauseButton = $('#pause'), restart = $('#restart'), sound = $('#sound');
   const elapsedOut = $('#elapsed'), bestOut = $('#best'), phaseOut = $('#phase'), statusOut = $('#status');
   const modeTitle = $('#modeTitle');
+  const buildStatus = $('#buildStatus'), buildUpdate = $('#buildUpdate'), build='04.1';
   const tabs = [...document.querySelectorAll('[data-mode]')];
   const pads = [...document.querySelectorAll('[data-turn]')];
   const render = window.OrbitRender.create(arena, scheduleFrame);
   const synth = window.OrbitAudio.create();
-  const labels = {pulse:'Импульс',rift:'Разлом',collapse:'Коллапс',minute:'60 секунд',daily:'Забег дня'};
+  const labels = {pulse:'Импульс',rift:'Разлом',collapse:'Коллапс',minute:'60 секунд',daily:'Забег дня',overdrive:'Форсаж',singularity:'Сингулярность'};
   const stageLabels = ['Вход', 'Разгон', 'Перехват', 'Предел', 'Резонанс'];
   const stateText = {menu:'Выбери режим',playing:'На орбите',paused:'Пауза',over:'Сигнал потерян',won:'Орбита пройдена'};
   const step = 1 / 240, tau = Math.PI * 2;
@@ -27,7 +28,18 @@
   let muted = read('muted') === 'true';
   let status = 'menu', elapsed = 0, angle = -Math.PI / 2, accumulator = 0, last = null, day = dayNow(), seed = randomSeed();
   let generator, pending, rings = [], hudClock = -1;
-  let lastDir = 0, scheduled = false;
+  let lastDir = 0, scheduled = false, playedBuild = read('last-played-build') === build;
+  let latestBuild = null, versionCheck = 0;
+  function checkBuild() {
+    if (!/^https?:$/.test(location.protocol) || Date.now()-versionCheck<15000) return;
+    versionCheck=Date.now();
+    fetch('orbit-version.json',{cache:'no-store'}).then(response => response.ok ? response.json() : null).then(info => {
+      if (!info || typeof info.build!=='string' || !/^\d{1,3}\.\d{1,3}$/.test(info.build)) return;
+      const rank=value=>value.split('.').reduce((n,part)=>n*1000+Number(part),0);
+      latestBuild=rank(info.build)>rank(build)?info.build:null;
+      updateBuildStatus();
+    }).catch(()=>{});
+  }
   const keys = new Map(), pointers = new Map();
   const mode = () => E.modes[modeId];
   const bestKey = () => modeId === 'daily' ? 'best/daily/' + day : 'best/' + modeId;
@@ -74,6 +86,17 @@
   function steer() {
     const held = [...keys.values(), ...pointers.values()];
     return Number(held.includes(1)) - Number(held.includes(-1));
+  }
+  function updateBuildStatus() {
+    buildStatus.textContent='Сборка '+build+' · '+(playedBuild?'Уже играл на этой версии':'Ещё не запускал');
+    buildStatus.dataset.played=String(playedBuild);
+    buildUpdate.hidden=!latestBuild;
+    if(latestBuild){
+      const url=new URL(location.href);
+      url.searchParams.set('v',latestBuild);
+      buildUpdate.href=url.href;
+      buildUpdate.textContent='Обновить до '+latestBuild;
+    }
   }
   function show(next, detail) {
     status = next;
@@ -135,6 +158,11 @@
     show('menu');
   }
   function tick(dt, dir) {
+    if (!playedBuild) {
+      playedBuild=true;
+      write('last-played-build',build);
+      updateBuildStatus();
+    }
     elapsed = Math.min(mode().goal, elapsed + dt);
     angle = wrap(angle + dir * E.turnSpeed * dt);
     prepareRings();
@@ -211,10 +239,12 @@
     const box = arena.getBoundingClientRect();
     return event.clientX < box.left + box.width / 2 ? -1 : 1;
   });
-  document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
+  document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); else checkBuild(); });
   window.addEventListener('blur', () => { if (status === 'playing') pause(); else clearInput(); });
   if (motion.addEventListener) motion.addEventListener('change', scheduleFrame);
   else motion.addListener?.(scheduleFrame);
   soundUI();
+  updateBuildStatus();
   select(modeId);
+  checkBuild();
 })();

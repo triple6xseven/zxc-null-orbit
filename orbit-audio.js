@@ -8,7 +8,9 @@
     rift: {name:'Copper Circuit', base:38, prog:[0,2,5,3], scale:[0,2,3,5,7,8,10], kicks:[0,7,10], snare:[4,12], bass:[0,3,7,10,14], notes:[4,0,2,3, 5,4,1,0], lead:[1,6,11,14], wave:'square', tone:1250, pad:'triangle'},
     collapse: {name:'Black Tides', base:40, prog:[0,1,5,3], scale:[0,1,3,5,7,8,10], kicks:[0,6,13], snare:[8], bass:[0,3,6,11,14], notes:[0,1,4,2, 0,6,2,1], lead:[3,7,10,14], wave:'sawtooth', tone:1120, pad:'sine'},
     minute: {name:'Sunline', base:41, prog:[0,4,5,3], scale:[0,2,4,5,7,9,11], kicks:[0,8,12], snare:[4,12], bass:[0,6,8,14], notes:[0,2,4,6, 4,1,2,0], lead:[2,5,10,13], wave:'triangle', tone:2250, pad:'triangle'},
-    daily: {name:'Violet Signal', base:43, prog:[0,3,1,4], scale:[0,2,3,5,7,9,10], kicks:[0,7,12], snare:[8], bass:[0,5,9,14], notes:[2,4,1,0, 6,4,2,0], lead:[3,6,11,14], wave:'sine', tone:2500, pad:'triangle'}
+    daily: {name:'Violet Signal', base:43, prog:[0,3,1,4], scale:[0,2,3,5,7,9,10], kicks:[0,7,12], snare:[8], bass:[0,5,9,14], notes:[2,4,1,0, 6,4,2,0], lead:[3,6,11,14], wave:'sine', tone:2500, pad:'triangle'},
+    overdrive: {name:'Chrome Velocity', base:37, prog:[0,5,1,3], scale:[0,2,3,5,7,8,11], kicks:[0,6,8,11], snare:[4,12], bass:[0,2,6,8,10,14], notes:[0,4,1,6,2,5,4,1], lead:[1,3,7,10,13,15], wave:'square', tone:1320, pad:'triangle'},
+    singularity: {name:'Event Horizon', base:39, prog:[0,6,1,5], scale:[0,1,3,5,6,8,10], kicks:[0,3,8,10,13], snare:[4,12], bass:[0,3,5,8,11,14], notes:[0,2,6,3,1,5,4,2], lead:[2,5,7,9,13,15], wave:'sawtooth', tone:1170, pad:'sine'}
   };
   const lookup = id => Object.prototype.hasOwnProperty.call(tracks,id) ? tracks[id] : tracks.pulse;
   const hz = n => 440 * Math.pow(2, (n-69)/12);

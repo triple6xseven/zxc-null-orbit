@@ -13,7 +13,9 @@
     rift: conf(163, Infinity, 3.5, 1.75, 1.57, 0.97, 1.28, 2.03, 75, 0.38),
     collapse: conf(184, Infinity, 3.5, 1.5, 1.48, 0.89, 1.39, 2.15, 68, 0.48),
     daily: conf(154, 45, 4, 2, 1.68, 1.04, 1.21, 1.96, 42, 0.32),
-    minute: conf(150, 60, 4, 1.75, 1.7, 1.01, 1.20, 2.00, 57, 0.34)
+    minute: conf(150, 60, 4, 1.75, 1.7, 1.01, 1.20, 2.00, 57, 0.34),
+    overdrive: conf(202, Infinity, 2.75, 1.5, 1.34, .77, 1.76, 2.84, 48, .72),
+    singularity: conf(218, Infinity, 2.50, 1.25, 1.23, .69, 1.92, 3.22, 38, .92)
   });
   const lerp = (a,b,t) => a+(b-a)*t;
   function wrap(a) { return a - TAU * Math.floor((a + Math.PI) / TAU); }
@@ -40,7 +42,12 @@
   // Absolute visual rotation only. No discontinuous sign flip, no physics moving underneath the player.
   function camera(mode,t) {
     const p = profile(mode);
-    return p.drift * (1.3*Math.sin(t*.184) + .47*Math.sin(t*.107) + .095*t);
+    const base=1.3*Math.sin(t*.184)+.47*Math.sin(t*.107)+.095*t;
+    const aggressive=mode==='overdrive'||mode==='singularity';
+    const beat=t*p.bpm/60;
+    const reversals=aggressive ? .94*Math.sin(beat*TAU/24)+.34*Math.sin(beat*TAU/11)
+      : mode==='collapse' ? .47*Math.sin(beat*TAU/26) : 0;
+    return p.drift*(base+reversals);
   }
   // The rendered ring is a circular band centered at this radius. Angles are always world space.
   function radius(r,t) { return 1+(r.time-t)*r.speed; }
@@ -52,25 +59,30 @@
   const phrases = [
     [1,1,1,0,-1,-1,0,-1], [1,0,-1,0,1,1,-1,0], [1,1,-1,-1,-1,0,1,0],
     [1,2,-1,-1,0,-2,1,0], [1,-1,2,-1,1,-2,0,1], [1,1,0,-2,-1,0,2,1],
-    [2,-2,1,1,-2,0,1,-1], [1,-2,2,0,-1,-1,2,0]
+    [2,-2,1,1,-2,0,1,-1], [1,-2,2,0,-1,-1,2,0],
+    [1,1,1,2,-1,-1,-2,-1], [2,0,-2,-1,1,2,0,-2],
+    [2,-2,1,-2,1,2,-1,2], [-2,-1,2,1,1,-2,1,-1]
   ];
   function create(mode, seed) {
     const p=profile(mode), random=randomFor(seed), beat=60/p.bpm;
+    const rush=mode==='overdrive'||mode==='singularity';
     let last=null, i=0, phrase=phrases[0], direction=1, lastPhrase=-1, quantError=0;
     function next() {
       const slot=i%8;
       if (slot===0) {
         const d=phase(mode,last ? last.time : 0);
-        const pool= i===0 ? 3 : d<.24 ? 3 : d<.64 ? 6 : phrases.length;
-        let pick=Math.floor(random()*pool);
-        if (pick===lastPhrase) pick=(pick+1)%pool;
+        const min=rush ? (i===0?3:6) : 0;
+        const pool=rush ? (i===0?5:6) : i===0||d<.24 ? 3 : d<.64 ? 6 : 8;
+        let pick=min+Math.floor(random()*pool);
+        if (pick===lastPhrase) pick=min+(pick-min+1)%pool;
         phrase=phrases[pick]; lastPhrase=pick; direction=random()<.5 ? -1 : 1;
       }
       const prevD=phase(mode,last ? last.time : 0);
       // Error-diffuse slowly changing cadence on a quarter-beat grid; leave air at phrase endings.
-      const ideal=lerp(p.entryBeats,p.exitBeats,prevD)+(slot===0 && i!==0 ? .50 : 0)+quantError;
-      const beats=Math.max(1.5, Math.round(ideal*4)/4);
-      quantError=ideal-beats;
+      const accents=rush ? [0,-.25,.25,-.25,.25,-.25,.25,0][slot]*Math.min(1,.4+prevD) : 0;
+      const ideal=lerp(p.entryBeats,p.exitBeats,prevD)+(slot===0 && i!==0 ? .50 : 0)+accents+quantError;
+      const beats=Math.max(rush?p.exitBeats:1.5, Math.round(ideal*4)/4);
+      quantError=rush?Math.max(-.125,Math.min(.125,ideal-beats)):ideal-beats;
       const time=last ? last.time+beats*beat : Math.ceil(3.0/beat)*beat;
       const d=phase(mode,time), gap=lerp(p.wide,p.narrow,d);
       const ring={index:i, time, angle:0, gap, speed:lerp(p.low,p.high,d), thickness:lerp(.20,.27,d)};

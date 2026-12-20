@@ -38,7 +38,8 @@ const fs=require('node:fs/promises'), path=require('node:path'), http=require('n
  p.on('response',r=>{if(r.status()>=400)errors.push('HTTP '+r.status()+' '+r.url())});
  const state=async()=> p.getAttribute('body','data-state');
  const t=async()=>parseFloat(await p.innerText('#elapsed'));
- await p.goto(url);assert.equal(await state(),'menu');await assertIdle();
+ await p.goto(url);assert.equal(await state(),'menu');
+ assert.match(await p.innerText('#buildStatus'), /04\.1.*Ещё не запускал/);await assertIdle();
  const beforeResize=await frames();
  await p.setViewportSize({width:dev.w-4,height:dev.h});
  await p.waitForFunction(count=>window.orbitFrames>count,beforeResize);
@@ -46,8 +47,8 @@ const fs=require('node:fs/promises'), path=require('node:path'), http=require('n
  await assertIdle();
  const menuRect=await p.evaluate(()=>{const s=document.querySelector('#start').getBoundingClientRect();return [document.documentElement.scrollWidth,innerWidth,s.width,s.height,s.top,s.bottom,innerHeight]});
  assert(menuRect[0]<=menuRect[1]+1,'no horizontal overflow '+menuRect);
- const modes=p.locator('[data-mode]');assert.equal(await modes.count(),5);
- for(const id of ['pulse','rift','minute','daily','collapse']){const b=p.locator('[data-mode="'+id+'"]');await b.click();assert.equal(await b.getAttribute('aria-pressed'),'true');}
+ const modes=p.locator('[data-mode]');assert.equal(await modes.count(),7);
+ for(const id of ['pulse','rift','minute','daily','overdrive','singularity','collapse']){const b=p.locator('[data-mode="'+id+'"]');await b.click();assert.equal(await b.getAttribute('aria-pressed'),'true');}
  if(out)await p.screenshot({path:path.join(out,'menu-'+dev.name+'.png')});
  const mute=p.locator('#sound'), initial=await mute.getAttribute('aria-pressed');await mute.click();assert.notEqual(await mute.getAttribute('aria-pressed'),initial);await mute.click();assert.equal(await mute.getAttribute('aria-pressed'),initial);
  await p.locator('#start').click();await p.waitForFunction(()=>document.body.dataset.state==='playing'&&parseFloat(document.querySelector('#elapsed').textContent)>0.1);
@@ -65,9 +66,13 @@ const fs=require('node:fs/promises'), path=require('node:path'), http=require('n
  await p.waitForFunction(()=>document.body.dataset.state==='over',null,{timeout:35000});
  const best=Number(await p.innerText('#best'));assert(best>0);
  await p.locator('#restart').click();assert.equal(await state(),'playing');
- await p.reload();assert.equal(await state(),'menu');assert.equal(Number(await p.innerText('#best')),best);assert.equal(await p.locator('[data-mode="collapse"]').getAttribute('aria-pressed'),'true');
+ await p.reload();assert.equal(await state(),'menu');assert.match(await p.innerText('#buildStatus'), /04\.1.*Уже играл/);assert.equal(Number(await p.innerText('#best')),best);assert.equal(await p.locator('[data-mode="collapse"]').getAttribute('aria-pressed'),'true');
+ await p.route('**/orbit-version.json', route=>route.fulfill({json:{build:'04.2'}}));
+ await p.reload();
+ await p.waitForFunction(()=>!document.querySelector('#buildUpdate').hidden);
+ assert.match(await p.getAttribute('#buildUpdate','href'), /v=04\.2/);
  }
- assert.deepEqual(errors,[]);console.log('PASS',dev.name,'layout, idle redraw only on resize, 5 modes, mute, real steering press/release, pause/freeze/resume'+(!dev.touch?', loss/retry + record persisted':''));
+ assert.deepEqual(errors,[]);console.log('PASS',dev.name,'layout, idle redraw only on resize, 7 modes, mute, real steering press/release, pause/freeze/resume'+(!dev.touch?', loss/retry + record persisted':''));
  }catch(e){failures.push(dev.name+': '+e.message);console.error('FAIL',dev.name,e.message)}finally{await c.close()}
  }
  assert.deepEqual(failures,[]);

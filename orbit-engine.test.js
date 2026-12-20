@@ -7,7 +7,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const local = path.join(__dirname, 'orbit-engine.js');
 const E = require(fs.existsSync(local) ? local : '../orbit-engine.js');
-const modes = ['pulse', 'rift', 'collapse', 'minute', 'daily'];
+const modes = Object.keys(E.modes);
 const TAU = Math.PI * 2;
 const wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
 const finite = (n, msg) => assert.ok(Number.isFinite(n), msg);

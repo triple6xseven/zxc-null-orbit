@@ -103,3 +103,12 @@ body[data-state=paused] .only-paused,body[data-state=over] .only-over,body[data-
  .challenges button{min-height:34px}.actions{margin-top:6px}.actions button{min-height:38px;padding:6px 12px}.help{margin-top:3px}
 }
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;animation:none!important}}
+
+.build-line{margin:8px 0 0;line-height:1}
+.build-status{color:#d0cbc9;font:500 10px/1.35 var(--mono);letter-spacing:.025em}
+.build-status[data-played=true]{color:var(--acid)}
+body:not([data-state=menu]) .build-line{display:none}
+#buildUpdate{font:650 10px/1.35 var(--mono);color:var(--acid);padding-left:6px}
+#buildUpdate[hidden]{display:none}
+.extremes button{border-color:#855d79;padding:5px 9px;color:#fae3ee}
+.extremes small{display:block;color:#ffadcb;font:600 9px/1.1 var(--mono);margin-bottom:3px}

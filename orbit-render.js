@@ -13,9 +13,9 @@
     [[25,15,28],[244,156,169],[161,140,243],[254,226,169]],
     [[14,19,33],[117,189,251],[159,154,245],[255,190,115]]
   ];
-  const offset = {pulse:0,rift:1,collapse:3,daily:2,minute:4};
+  const offset = {pulse:0,rift:1,collapse:3,daily:2,minute:4,overdrive:1,singularity:4};
   function colorAt(t, mode) {
-    const pos = t / 15 + (offset[mode] || 0), i = Math.floor(pos);
+    const pos = t / (mode==='singularity'?8:mode==='overdrive'?10:15) + (offset[mode] || 0), i = Math.floor(pos);
     const mix = smooth(.64, 1, pos-i), a=palettes[(i%5+5)%5], b=palettes[((i+1)%5+5)%5];
     return a.map((c,k)=>c.map((v,j)=>Math.round(v+(b[k][j]-v)*mix)).join(','));
   }
@@ -99,7 +99,12 @@
       // Fixed star plate. Sub-pixel static dither, not moving particle noise around the gap.
       c.fillStyle=rgba(primary,.24);
       for(const [x,y,z] of stars){if(z<.42)continue;const d=z>.86?1.4:.8;c.fillRect(x*W,y*H,d,d);}
+      const rush=s.modeId==='overdrive'||s.modeId==='singularity';
       c.save();c.translate(cx,cy);c.rotate(camera);
+      if(rush && !s.reducedMotion && s.status==='playing'){
+        const scale=1+breath*(s.modeId==='singularity'?.043:.029);
+        c.scale(scale,scale);
+      }
       function arc(radius,points,move){
         const scale=radius*R,x=points[0]*scale,y=points[1]*scale;
         if(move)c.moveTo(x,y);else c.lineTo(x,y);
@@ -129,12 +134,14 @@
         dotAt(1.035,dir,ray,i%3===0?3.5:1.6,.9,rgba(primary,i%3===0?.37:.16));
       }
       const rings=s.rings||[],maxR=(Math.hypot(W,H)/2+R*.8)/(R*APOTHEM);
+      // Compress only the far field: earlier telegraphs, exact geometry near impact.
+      const distance=radius=>rush&&radius>1.55?1.55+2.55*(-Math.expm1(-(radius-1.55)/2.55)):radius;
       // Draw far to near (the generator is ordered by encounter time).
       for(let i=rings.length-1;i>=0;i--){
         const ring=rings[i],until=ring.time-time,mid=1+until*ring.speed;
-        if(!Number.isFinite(mid)||mid<=0||mid>maxR)continue;
-        const half=ring.thickness*.5,inner=Math.max(.006,mid-half),outer=mid+half;
-        const fade=smooth(.08,.51,mid)*(1-smooth(1.7,2.5,until));
+        if(!Number.isFinite(mid)||mid<=0||distance(mid)>maxR)continue;
+        const half=ring.thickness*.5,inner=distance(Math.max(.006,mid-half)),outer=distance(mid+half);
+        const fade=smooth(.08,.51,mid)*(1-smooth(rush?1.9:1.7,rush?2.75:2.5,until));
         if(fade<=.002)continue;
         const near=1-smooth(.25,1.75,until), strength=fade*(.41+.48*near);
         let shape=geometry.get(ring);
