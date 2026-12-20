@@ -2,7 +2,7 @@
 const fs=require('node:fs');
 const path=require('node:path');
 const catalog=require('./orbit-catalog.js');
-const webAssets=Object.freeze(['orbit.css','orbit-catalog.js','orbit-engine.js','orbit-render.js','orbit-audio.js','orbit-menu.js','orbit-app.js']);
+const webAssets=Object.freeze(['icon.svg','apple-touch-icon.png','orbit.webmanifest','orbit.css','orbit-catalog.js','orbit-engine.js','orbit-render.js','orbit-audio.js','orbit-menu.js','orbit-app.js']);
 function render(html,build=catalog.build){
   if(catalog.numberOf(build)===null)throw new Error('Invalid build number');
   const escaped=asset=>asset.replaceAll('.','\\.');
@@ -11,9 +11,9 @@ function render(html,build=catalog.build){
     if([...html.matchAll(target)].length!==1)throw new Error('Expected exactly one asset link: '+asset);
     html=html.replace(target,(_all,quote)=>quote+asset+'?v='+build+quote);
   }
-  if(!/id="buildStatus"[^>]*>Сборка [\d.]+/.test(html))throw new Error('Missing build label');
+  if(!/id="buildStatus"[^>]*>Build [\d.]+/.test(html))throw new Error('Missing build label');
   return {
-    'index.html':html.replace(/(id="buildStatus"[^>]*>Сборка )[\d.]+/,(_all,prefix)=>prefix+build),
+    'index.html':html.replace(/(id="buildStatus"[^>]*>Build )[\d.]+/,(_all,prefix)=>prefix+build),
     'orbit-version.json':JSON.stringify({build})+'\n'
   };
 }

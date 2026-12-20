@@ -11,8 +11,8 @@
   const pads = [...document.querySelectorAll('[data-turn]')];
   const render = window.OrbitRender.create(arena, scheduleFrame);
   const synth = window.OrbitAudio.create();
-  const stageLabels = ['Вход', 'Разгон', 'Перехват', 'Предел', 'Резонанс'];
-  const stateText = {menu:'Выбери режим',playing:'На орбите',paused:'Пауза',over:'Сигнал потерян',won:'Орбита пройдена'};
+  const stageLabels = ['Entry', 'Build-up', 'Intercept', 'Limit', 'Resonance'];
+  const stateText = {menu:'Choose a course',playing:'In orbit',paused:'Paused',over:'Signal lost',won:'Course cleared'};
   const step = 1 / 240, tau = Math.PI * 2;
   const attract = [0.34, 0.72, 1.12, 1.46].map((time, i) => ({
     time, angle: -0.5 + i * 0.92, gap: 1.24, speed: 2.23, thickness: 0.18
@@ -48,7 +48,7 @@
   const bestKey = () => modeId === 'daily' ? 'best/daily/' + day : 'best/' + modeId;
   const bestTime = () => Number(read(bestKey())) || 0;
   const getPhase = () => E.phase(modeId, elapsed);
-  const phaseLabel = (phase) => typeof phase === 'number' ? stageLabels[Math.min(stageLabels.length - 1, Math.max(0, Math.floor(phase * stageLabels.length)))] : (phase?.label || phase?.name || 'Вход');
+  const phaseLabel = (phase) => typeof phase === 'number' ? stageLabels[Math.min(stageLabels.length - 1, Math.max(0, Math.floor(phase * stageLabels.length)))] : (phase?.label || phase?.name || 'Entry');
   function prepareRings() {
     while (pending && pending.time <= elapsed + 9) {
       rings.push(pending);
@@ -91,23 +91,24 @@
     return Number(held.includes(1)) - Number(held.includes(-1));
   }
   function updateBuildStatus() {
-    buildStatus.textContent='Сборка '+build+' · '+(playedBuild?'Уже играл на этой версии':'Ещё не запускал');
+    buildStatus.textContent='Build '+build+' · '+(playedBuild?'Played on this build':'Not played yet');
     buildStatus.dataset.played=String(playedBuild);
     buildUpdate.hidden=!latestBuild;
     if(latestBuild){
       const url=new URL(location.href);
       url.searchParams.set('v',latestBuild);
       buildUpdate.href=url.href;
-      buildUpdate.textContent='Обновить до '+latestBuild;
+      buildUpdate.textContent='Update to '+latestBuild;
     }
   }
   function show(next, detail) {
     status = next;
     document.body.dataset.state = next;
+    setRunZoomGuard(next==='playing');
     clearInput(); accumulator = 0; last = null;
     statusOut.textContent = detail || stateText[next];
     const startLabel = start.querySelector('[data-start-label], .start-label');
-    const label = next === 'paused' ? 'Продолжить' : 'В орбиту';
+    const label = next === 'paused' ? 'Resume' : 'Enter orbit';
     if (startLabel) startLabel.textContent = label;
     else if (start.childElementCount === 0) start.textContent = label;
     start.setAttribute('aria-label', label);
@@ -115,15 +116,15 @@
   }
   function soundUI() {
     sound.setAttribute('aria-pressed', String(!muted));
-    sound.setAttribute('aria-label', muted ? 'Включить звук' : 'Выключить звук');
+    sound.setAttribute('aria-label', muted ? 'Unmute' : 'Mute');
     const soundLabel = sound.querySelector('[data-sound-label], .sound-label');
-    if (soundLabel) soundLabel.textContent = muted ? 'Звук выкл.' : 'Звук вкл.';
+    if (soundLabel) soundLabel.textContent = muted ? 'Sound off' : 'Sound on';
     synth.setMuted(muted);
   }
   function updatePreview() {
     previewButton.setAttribute('aria-pressed',String(previewing));
-    previewButton.setAttribute('aria-label',previewing?'Остановить музыку':'Послушать музыку');
-    previewButton.querySelector('span').textContent=previewing?'Стоп':'Трек';
+    previewButton.setAttribute('aria-label',previewing?'Stop preview':'Preview soundtrack');
+    previewButton.querySelector('span').textContent=previewing?'Stop':'Preview';
   }
   function stopPreview() {
     ++previewToken;
@@ -169,7 +170,7 @@
     synth.stop();
     if (!muted) synth.hit(won);
     updateHud(true);
-    show(won ? 'won' : 'over', (won ? 'Цель выполнена' : record ? 'Новый рекорд' : 'Сигнал потерян') + ' · ' + seconds(score) + ' с');
+    show(won ? 'won' : 'over', (won ? 'Course cleared' : record ? 'New best' : 'Signal lost') + ' · ' + seconds(score) + ' s');
     restart.focus({preventScroll:true});
   }
   function select(id) {
@@ -190,7 +191,7 @@
     }
     synth.stop();
     if (modeTitle) modeTitle.textContent = course.label;
-    sound.title = 'Музыка: ' + window.OrbitAudio.trackName(id);
+    sound.title = 'Soundtrack: ' + window.OrbitAudio.trackName(id);
     reset(true);
     show('menu');
   }
@@ -271,6 +272,26 @@
     });
     for (const type of ['pointerup','pointercancel','lostpointercapture']) {
       node.addEventListener(type, (event) => pointers.delete(event.pointerId));
+    }
+  }
+  // iOS can resolve two touches on different controls as a page gesture.
+  // Leave document zoom intact outside a run and do not cancel single touches,
+  // so pointer capture, pause, and accessibility gestures still work in menus.
+  function preventRunZoom(event) {
+    if (status!=='playing' || !event.cancelable) return;
+    if (event.type==='touchstart' || event.type==='touchmove') {
+      if(event.touches.length<2)return;
+    }
+    event.preventDefault();
+  }
+  const zoomTypes=['touchstart','touchmove','gesturestart','gesturechange','dblclick'];
+  let zoomGuardEnabled=false;
+  function setRunZoomGuard(enabled){
+    if(zoomGuardEnabled===enabled)return;
+    zoomGuardEnabled=enabled;
+    for(const type of zoomTypes){
+      if(enabled)document.addEventListener(type,preventRunZoom,{capture:true,passive:false});
+      else document.removeEventListener(type,preventRunZoom,true);
     }
   }
   for (const node of pads) bindPointer(node, () => Number(node.dataset.turn));

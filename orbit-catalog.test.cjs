@@ -38,6 +38,19 @@ test('release entry point, asset versions and version endpoint agree',()=>{
   assert.throws(()=>release.render(html.replace('orbit-menu.js','unknown.js')),/orbit-menu/);
   const bumped=release.render(html,'05.10');
   assert.match(bumped['index.html'],/orbit-catalog\.js\?v=05\.10/);
-  assert.match(bumped['index.html'],/Сборка 05\.10/);
+  assert.match(bumped['index.html'],/Build 05\.10/);
   assert.deepEqual(JSON.parse(bumped['orbit-version.json']),{build:'05.10'});
+});
+
+test('public files are English and launcher images have the declared sizes',()=>{
+  const textFiles=['index.html','README.md','orbit-app.js','orbit-catalog.js','orbit-menu.js','orbit.webmanifest'];
+  for(const name of textFiles)assert.doesNotMatch(source(name),/[\u0400-\u04ff]/,name);
+  assert.match(source('index.html'),/<html lang="en">/);
+  const manifest=JSON.parse(source('orbit.webmanifest'));
+  assert.equal(manifest.lang,'en');
+  for(const {src,sizes} of [{src:'apple-touch-icon.png',sizes:'180x180'},...manifest.icons]){
+    const image=fs.readFileSync(path.join(__dirname,src));
+    assert.equal(image.subarray(1,4).toString(),'PNG');
+    assert.equal(image.readUInt32BE(16)+'x'+image.readUInt32BE(20),sizes);
+  }
 });

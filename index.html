@@ -1,24 +1,27 @@
 <!doctype html>
-<html lang="ru">
+<html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#101017">
+  <meta name="theme-color" content="#100e19">
   <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Null Orbit">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <meta name="description" content="NULL ORBIT — ритм-аркада. Веди корабль по орбите, проходи сквозь просветы и держись до последнего такта.">
+  <meta name="description" content="NULL ORBIT is a rhythm arcade game. Steer through gaps in the rings and ride the beat.">
   <title>NULL ORBIT · ZXC Arcade</title>
-  <link rel="icon" href="icon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="orbit.css?v=04.4">
-  <script defer src="orbit-catalog.js?v=04.4"></script>
-  <script defer src="orbit-engine.js?v=04.4"></script>
-  <script defer src="orbit-render.js?v=04.4"></script>
-  <script defer src="orbit-audio.js?v=04.4"></script>
-  <script defer src="orbit-menu.js?v=04.4"></script>
-  <script defer src="orbit-app.js?v=04.4"></script>
+  <link rel="icon" href="icon.svg?v=04.5" type="image/svg+xml">
+  <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png?v=04.5">
+  <link rel="manifest" href="orbit.webmanifest?v=04.5">
+  <link rel="stylesheet" href="orbit.css?v=04.5">
+  <script defer src="orbit-catalog.js?v=04.5"></script>
+  <script defer src="orbit-engine.js?v=04.5"></script>
+  <script defer src="orbit-render.js?v=04.5"></script>
+  <script defer src="orbit-audio.js?v=04.5"></script>
+  <script defer src="orbit-menu.js?v=04.5"></script>
+  <script defer src="orbit-app.js?v=04.5"></script>
 </head>
 <body data-state="menu">
-  <canvas id="arena" tabindex="-1" aria-label="Арена: веди корабль по орбите через просветы в кольцах"></canvas>
+  <canvas id="arena" tabindex="-1" aria-label="Arena: steer the ship through gaps in the inbound rings"></canvas>
   <div class="scrim" aria-hidden="true"></div>
   <header class="mast">
     <div class="wordmark" aria-label="ZXC Arcade, Null Orbit">
@@ -26,45 +29,53 @@
       <span>ZXC<span class="brand-light"> / ARCADE</span></span>
     </div>
     <div class="tools">
-      <button id="sound" type="button" aria-label="Музыка" aria-pressed="true" title="Музыка">
-        <svg viewBox="0 0 19 18" fill="none" aria-hidden="true"><path d="M2 7h3l4-3v10l-4-3H2z" stroke="currentColor" stroke-width="1.5"/><path class="waves" d="M12 6c1.7 1.6 1.7 4.4 0 6m2-9c3.4 3.2 3.4 8.8 0 12" stroke="currentColor" stroke-linecap="round" stroke-width="1.35"/><path class="slash" d="m12 6 5 6m0-6-5 6" stroke="currentColor" stroke-width="1.3"/></svg><span data-sound-label>Звук</span>
+      <button id="sound" type="button" aria-label="Sound" aria-pressed="true" title="Sound">
+        <svg viewBox="0 0 19 18" fill="none" aria-hidden="true"><path d="M2 7h3l4-3v10l-4-3H2z" stroke="currentColor" stroke-width="1.5"/><path class="waves" d="M12 6c1.7 1.6 1.7 4.4 0 6m2-9c3.4 3.2 3.4 8.8 0 12" stroke="currentColor" stroke-linecap="round" stroke-width="1.35"/><path class="slash" d="m12 6 5 6m0-6-5 6" stroke="currentColor" stroke-width="1.3"/></svg><span data-sound-label>Sound</span>
       </button>
-      <button id="pause" type="button" aria-label="Пауза" title="Пауза (Esc)"><svg viewBox="0 0 20 20" width="17" height="17" aria-hidden="true"><path d="M7 5v10m6-10v10" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
+      <button id="pause" type="button" aria-label="Pause" title="Pause (Esc)"><svg viewBox="0 0 20 20" width="17" height="17" aria-hidden="true"><path d="M7 5v10m6-10v10" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
     </div>
   </header>
 
-  <aside class="telemetry" aria-label="Статистика попытки">
-    <div class="counter"><small>ВРЕМЯ</small><span id="elapsed">0.00</span></div>
-    <div class="counter"><small>РЕКОРД</small><span id="best">0.00</span></div>
-    <div class="counter phase"><small>ФАЗА</small><span id="phase">01</span></div>
+  <aside class="telemetry" aria-label="Run statistics">
+    <div class="counter"><small>TIME</small><span id="elapsed">0.00</span></div>
+    <div class="counter"><small>BEST</small><span id="best">0.00</span></div>
+    <div class="counter phase"><small>PHASE</small><span id="phase">01</span></div>
   </aside>
 
   <main id="panel" class="panel">
-    <p class="eyebrow"><i aria-hidden="true"></i> ОРБИТАЛЬНАЯ АРКАДА</p>
+    <div class="menu-hero">
+      <span class="hero-index" aria-hidden="true"><i></i> SIGNAL / 01</span>
+    <p class="eyebrow"><i aria-hidden="true"></i> RHYTHM ARCADE</p>
     <h1 class="title"><span>NULL</span><span class="orbitword">ORBIT<span class="titlemark" aria-hidden="true">✦</span></span></h1>
-    <h2 id="panelTitle" class="result-title"><span class="only-paused">Пауза</span><span class="only-over">Вне орбиты</span><span class="only-won">Дистанция пройдена</span></h2>
-    <p class="intro">Веди корабль по кругу. Найди просвет до того, как кольцо сомкнётся.</p>
+    <h2 id="panelTitle" class="result-title"><span class="only-paused">Paused</span><span class="only-over">Signal lost</span><span class="only-won">Course cleared</span></h2>
+    <p class="intro">Stay in orbit. Find the gap before the next ring closes in.</p>
     <p id="status" role="status" aria-live="polite" aria-atomic="true"></p>
-    <p class="build-line"><span id="buildStatus" class="build-status">Сборка 04.4 · Проверяем запуск</span> <a id="buildUpdate" hidden>Обновить</a></p>
-    <section class="selection" aria-label="Выбор режима">
+    </div>
+    <div class="menu-deck">
+      <div class="deck-index" aria-hidden="true"><span>01 / COURSE SELECT</span><i></i><span>◈</span></div>
+    <section class="selection" aria-label="Choose a course">
       <div id="courseControls"></div>
       <div class="track-card">
         <p><strong id="trackTitle"></strong><small id="modeInfo"></small></p>
-        <button id="previewTrack" type="button" aria-pressed="false" aria-label="Послушать музыку"><svg viewBox="0 0 20 20" width="17" height="17" aria-hidden="true"><path class="preview-play" d="m7 4 9 6-9 6Z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><path class="preview-stop" d="M6 6h8v8H6z" fill="none" stroke="currentColor" stroke-width="1.5"/></svg><span>Трек</span></button>
+        <button id="previewTrack" type="button" aria-pressed="false" aria-label="Preview soundtrack"><svg viewBox="0 0 20 20" width="17" height="17" aria-hidden="true"><path class="preview-play" d="m7 4 9 6-9 6Z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><path class="preview-stop" d="M6 6h8v8H6z" fill="none" stroke="currentColor" stroke-width="1.5"/></svg><span>Preview</span></button>
       </div>
     </section>
     <div class="actions">
-      <button id="start" type="button"><span class="only-menu">В орбиту</span><span class="only-paused">Продолжить</span><svg viewBox="0 0 20 20" width="19" height="19" aria-hidden="true"><path d="M5 15 15 5M6 5h9v9" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
-      <button id="restart" type="button">Заново <svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><path d="M15.5 8a6 6 0 1 0 .1 4M15.5 4v4h-4" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+      <button id="start" type="button"><span class="only-menu">Enter orbit</span><span class="only-paused">Resume</span><svg viewBox="0 0 20 20" width="19" height="19" aria-hidden="true"><path d="M5 15 15 5M6 5h9v9" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+      <button id="restart" type="button">Retry <svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><path d="M15.5 8a6 6 0 1 0 .1 4M15.5 4v4h-4" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
     </div>
-    <p class="help"><span class="key-help"><kbd>←</kbd><kbd>→</kbd> или <kbd>A</kbd><kbd>D</kbd> — поворот</span><span class="tap-help">Удерживай левую или правую половину экрана</span></p>
+    <div class="deck-foot">
+    <p class="help"><span class="key-help"><kbd>←</kbd><kbd>→</kbd> or <kbd>A</kbd><kbd>D</kbd> to steer</span><span class="tap-help">Hold the left or right side to steer</span></p>
+    <p class="build-line"><span id="buildStatus" class="build-status">Build 04.5</span> <a id="buildUpdate" hidden>Update</a></p>
+    </div>
+    </div>
   </main>
 
   <footer class="flight">
-    <button class="pad" data-turn="-1" type="button" aria-label="Поворот влево">◀ <span>Влево</span></button>
+    <button class="pad" data-turn="-1" type="button" aria-label="Steer left">◀ <span>Left</span></button>
     <span id="modeTitle" class="flight-readout"></span>
-    <button class="pad" data-turn="1" type="button" aria-label="Поворот вправо"><span>Вправо</span> ▶</button>
+    <button class="pad" data-turn="1" type="button" aria-label="Steer right"><span>Right</span> ▶</button>
   </footer>
-  <noscript><p class="nojs">Для игры включи JavaScript.</p></noscript>
+  <noscript><p class="nojs">Enable JavaScript to play.</p></noscript>
 </body>
 </html>

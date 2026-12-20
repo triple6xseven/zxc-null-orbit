@@ -1,35 +1,62 @@
 # ZXC // NULL ORBIT
 
-Ритм-аркада на выживание. Веди корабль по орбите и проходи через просветы сходящихся колец.
+A rhythm survival arcade. Steer a ship around the core and find the next opening before the wall reaches your orbit.
 
-**[Играть на GitHub Pages](https://triple6xseven.github.io/zxc-null-orbit/)**
+**[Play on GitHub Pages](https://triple6xseven.github.io/zxc-null-orbit/)** · **[Start with Vaporwave](https://triple6xseven.github.io/zxc-null-orbit/?mode=vapor)**
 
-- **Клавиатура:** ← / → или A / D; пробел начинает или приостанавливает; Esc ставит на паузу.
-- **Телефон:** удерживай левую или правую половину поля либо экранные кнопки.
-- **Музыка:** оригинальный синтез для каждого режима, без загрузки аудиофайлов. Начинается по нажатию. Переключатель звука и рекорды сохраняются локально.
-- **Фокус:** сворачивание вкладки ставит игру на паузу; системная настройка «уменьшение движения» отключает вращение камеры.
+- **Keyboard:** hold **← / →** or **A / D** to steer. **Space** starts, pauses, or resumes a run. **Esc** pauses.
+- **Touch:** hold either half of the arena or the on-screen arrows. Release to stay in place.
+- **Music:** use the track preview to listen without starting a run. Sound starts after a user action; the mute setting and best times are stored in this browser.
+- **Accessibility:** backgrounding the tab pauses play. Reduced Motion disables camera rotation. The game prevents accidental pinch and double-tap zoom during a run without disabling page zoom in the menus or on pause.
 
-| Режим | Темп | Цель |
-|---|---:|---|
-| Импульс | 142 BPM | Мягкое вступление, затем бесконечный разгон |
-| Разлом | 163 BPM | Быстрее, с более тесными проходами |
-| Коллапс | 184 BPM | Плотные фразы и узкие просветы |
-| 60 секунд | 150 BPM | Выжить до 60.00 |
-| Забег дня | 154 BPM | Общая трасса на день по UTC, выжить до 45.00 |
+## Courses
 
-В каждом режиме проходы постепенно сужаются, кольца ускоряются и приходят плотнее. Новые кольца проявляются вдалеке, а поворот камеры не меняет столкновения. Генератор резервирует время между проходами: существует маршрут, который ждёт освобождения предыдущего прохода и добирается до следующего не на предельной скорости. Это гарантия модели, не обещание, что любую серию легко пройти вручную. Рекорды старого баланса не смешиваются с новой версией.
+| Section | Course | BPM | What to expect | Original track |
+|---|---|---:|---|---|
+| New Courses | Undertow | 128 | Long sweeps, breathing room and gentle camera turns | Tidal Memory |
+| New Courses | Breakline | 158 | Syncopated bursts and direction changes | Split Current |
+| New Courses | Prism | 176 | A 3+3+2 rhythm and asymmetric camera motion | Chromatic Sky |
+| New Courses | Vaporwave | 96 | Wide openings and a slow climb in difficulty | Sunset Mall |
+| Arcade | Pulse | 142 | A forgiving start with an endless ramp | Glass Harbour |
+| Arcade | Rift | 163 | Faster turns and tighter passages | Copper Circuit |
+| Arcade | Collapse | 184 | Dense phrases and narrow gaps | Black Tides |
+| Arcade | Overdrive | 202 | Fast cuts and tight reaction windows | Chrome Velocity |
+| Arcade | Singularity | 218 | The fastest Arcade course | Event Horizon |
+| Challenges | 60 Seconds | 150 | Survive for 60 seconds | Sunline |
+| Challenges | Daily Run | 154 | Survive for 45 seconds on the same UTC-dated course as everyone else | Violet Signal |
 
-## Запуск и проверка
+New walls enter from the distance rather than appearing at the ship. As a course progresses the walls speed up and openings tighten. Camera motion changes presentation, not what hits the ship. The generator leaves a route between the centers of consecutive openings without requiring maximum turn speed. That is a collision-model guarantee, not a claim that every pattern is easy to beat by hand.
 
-Открой `index.html`. Ничего собирать и устанавливать не нужно.
+Links with `?mode=<course-id>` preselect a course without starting play or sound. The music is synthesized locally with Web Audio; there are no audio files to download. The rhythm and two-direction controls are inspired by [Super Hexagon](https://superhexagon.com/); the game's artwork, soundtrack and patterns are original.
+
+## Build 04.5
+
+The redesigned menu puts course selection and soundtrack preview up front. The full game and repository documentation are in English. This build also includes the new browser and home-screen icon assets, and keeps touch turns from zooming the page during a run.
+
+The menu shows the build number and whether you have played that build in the current browser. When served over HTTP(S), it checks `orbit-version.json` for a newer published build. The check is optional; the game still plays if the file is unavailable.
+
+Course history: 04.1 added Overdrive and Singularity; 04.2 added Undertow, Breakline and Prism; 04.3 added Vaporwave and direct course links.
+
+## Run locally
+
+Open `index.html`. The shipped game needs no build, Node.js, package install or server. Node and Playwright are only needed for development checks.
+
+### Code map
+
+- `orbit-catalog.js` defines stable course IDs, sections, labels, tempos, goals, tracks and the build number. The menu reads this catalog directly.
+- `orbit-engine.js`: `OrbitEngine.create(courseId, seed).next()` generates deterministic walls. Each wall exposes a crossing time (seconds), opening angle and width (radians), inward speed and thickness. `radius(wall, time)` and `hit(wall, time, angle)` query the shared geometry; `camera(courseId, time)` provides visual rotation.
+- `orbit-render.js` draws the Canvas arena. `orbit-audio.js` holds the scores, synth and mix. `orbit-menu.js` builds the course chooser; `orbit-app.js` ties together controls, simulation, view state and storage.
+
+### Verify and publish
 
 ```sh
 node --test orbit-catalog.test.cjs orbit-engine.test.js
+node orbit-release.cjs --check
 ```
 
-Движок отвечает за детерминированные волны и столкновения, Canvas за изображение, Web Audio за композиции, контроллер за время, ввод и сохранения.
+The tests check catalog/engine/soundtrack agreement and seeded routes with discrete steering. To change the published build, edit `build` in `orbit-catalog.js` and run `node orbit-release.cjs` to update the HTML asset versions and the public JSON together.
 
-Браузерные проверки разработчика (Playwright нужен только для тестов, не для игры):
+For browser regression checks:
 
 ```sh
 npm install --no-save playwright
@@ -38,34 +65,4 @@ node orbit-browser.test.cjs .
 node orbit-win.test.cjs .
 ```
 
-Первый тест проверяет, что неподвижные меню и пауза не перерисовываются бесконечно, а изменение размеров окна обновляет кадр. Второй проходит оба конечных режима в браузере через ввод и проверяет экран победы.
-
-Сравнить CPU-время подготовки кадров для двух локальных копий: `node orbit-render.bench.cjs ../baseline .`. Замер отключён от частоты экрана и не является GPU/FPS-тестом.
-
-## Сборка 04.1
-
-В главном меню видны номер сборки и отметка, начался ли хотя бы один забег на ней в этом браузере. На HTTPS-странице игра также проверяет `orbit-version.json` и показывает ссылку на обновление, если опубликована более новая сборка; без сети и при локальном открытии игра работает без этой проверки. При выпуске новой сборки поменяйте `build` в `orbit-catalog.js` и выполните `node orbit-release.cjs`. HTML и публичный JSON обновятся автоматически.
-
-**Форсаж (202 BPM)** и **Сингулярность (218 BPM)**: оригинальные фразы, плотные смены направлений, ускорение и более узкие просветы, а также две новые оригинальные композиции. Подход к управлению и ритму вдохновлён [Super Hexagon](https://superhexagon.com/); графика, музыка и сами последовательности здесь свои. В новых режимах дальние волны визуально сжимаются для более раннего предупреждения, а при сближении совпадают с обычной проекцией столкновений. Повороты и пульсация подчинены настройке уменьшенного движения.
-
-## Сборка 04.2 · три новые трассы
-
-| Трасса | Ритм | Движение | Трек |
-|---|---:|---|---|
-| Глубина | 128 BPM | Протяжённые дуги, паузы и мягкие развороты камеры | Tidal Memory |
-| Сбой | 158 BPM | Синкопированные серии, смена направления и пробелы между фразами | Split Current |
-| Призма | 176 BPM | Группы 3+3+2 и несимметричные движения камеры | Chromatic Sky |
-
-В меню «Трек» даёт послушать выбранную композицию без запуска попытки. Старые уровни остаются на вкладках «Аркада» и «Испытания», со своими прежними последовательностями и рекордами. Музыка синтезируется на устройстве; для новых тембров и аранжировок не требуется загрузка аудиофайлов.
-
-## Сборка 04.3 · Vaporwave
-
-[Открыть Vaporwave](https://triple6xseven.github.io/zxc-null-orbit/?v=04.3&mode=vapor): бесконечная трасса с широкими разрывами, неторопливым вращением и постепенным разгоном. Sunset Mall, 96 BPM, можно послушать кнопкой «Трек» до запуска. Ссылки с параметром `mode` сразу выбирают уровень, не начинают забег и не запускают звук.
-
-
-## Где что меняется
-
-- `orbit-catalog.js`: идентификатор, раздел, темп, цель, название, описание и метаданные трека. Меню берёт их отсюда напрямую.
-- `orbit-engine.js`: физика, хореография и камера; `orbit-audio.js`: ноты, синтез и микс; `orbit-render.js`: отдельные визуальные стили.
-- `orbit-menu.js` строит навигацию и карточки. `orbit-app.js` связывает ввод, игровой цикл, сохранение и остальные модули.
-- `node orbit-release.cjs --check` проверяет, не забыли ли обновить HTML или JSON. Каталожный тест также проверяет, что на каждый уровень есть физика и партитура. Играть по-прежнему можно без сборки и установки.
+These cover browser interaction, menu/pause rendering and successful runs in both finite challenges through normal controls. Use `node orbit-render.bench.cjs ../baseline .` to compare CPU time spent preparing Canvas frames across two local copies. See [PERFORMANCE.md](PERFORMANCE.md) for what the benchmark does and does not measure.

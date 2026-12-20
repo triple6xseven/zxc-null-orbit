@@ -4,7 +4,7 @@
   function mount(node,catalog) {
     const doc=node.ownerDocument, states=new Map(), first=new Map();
     const bar=doc.createElement('div');
-    bar.className='course-tabs';bar.setAttribute('role','group');bar.setAttribute('aria-label','Группа уровней');
+    bar.className='course-tabs';bar.setAttribute('role','group');bar.setAttribute('aria-label','Course collections');
     const parts=doc.createDocumentFragment(), buttons=new Map();
     let onSelect=()=>{};
     function grid(className, label) {
@@ -26,7 +26,7 @@
       tab.addEventListener('click',()=>{if(tab.getAttribute('aria-pressed')!=='true')onSelect(first.get(id)||ids[0]);});
       bar.append(tab);parts.append(block);states.set(id,{tab,block});
       const normal=grid(id==='signal'?'modes signal':id==='trial'?'challenges':'modes');
-      const extremes=grid('challenges extremes','Повышенная сложность');
+      const extremes=grid('challenges extremes','Advanced courses');
       for(const courseId of ids){
         const {badge,bpm,label,style}=catalog.courses[courseId];
         const item=makeButton();
