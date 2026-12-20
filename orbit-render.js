@@ -70,10 +70,6 @@
     return mixPalette(a,b,mix);
   }
   const rgba=(c,a)=>'rgba('+c+','+a+')';
-  // This lens never touches the maximum contact footprint of any gate.
-  // Continuous slope at the join preserves the incoming wall's visual speed.
-  const approach=(radius,exactUntil)=>radius<=exactUntil?radius:
-      exactUntil+(3.10-exactUntil)*(-Math.expm1(-(radius-exactUntil)/(3.10-exactUntil)));
   function dangerEnd(ring) {
     return ring.time+(root.OrbitEngine?.halfWindow
       ?root.OrbitEngine.halfWindow(ring)
@@ -120,6 +116,7 @@
     const end=Math.min(.18,(b-a)*.04);
     return {forward:projectArc(a,b),reverse:projectArc(b,a),
       glints:[projectArc(a+.035,a+end),projectArc(b-end,b-.035)],
+      forecast:[projectArc(a,a+.39),projectArc(b-.39,b)],
       tips:[a,b].map(q=>({dir:[Math.cos(q),Math.sin(q)],ray:hexRay(q)}))};
   }
   function create(canvas,onInvalidate=()=>{}) {
@@ -151,8 +148,7 @@
       const score=scoreLooks[s.modeId], reduced=!!s.reducedMotion;
       const active=s.status==='playing'||s.status==='paused';
       const menu=s.status==='menu';
-      // Make the first gates readable before camera motion starts to build.
-      const camera=reduced?0:(+s.camera||0)*(menu?1:smooth(1.6,7,time));
+      const camera=reduced?0:(+s.camera||0);
       const beat=Number.isFinite(s.beat)?Math.max(0,s.beat):score?time*root.OrbitCatalog.courses[s.modeId].bpm/60:0;
       const [a0,a1,a2]=score?rhythm(beat,s.modeId,reduced):[0,0,0];
       const [ink,primary,secondary,ship]=score?scoreColor(beat,s.modeId,reduced):colorAt(time,s.modeId);
@@ -248,7 +244,7 @@
       const rush=s.modeId==='overdrive'||s.modeId==='singularity';
       c.save();c.translate(cx,cy);c.rotate(camera);
       if(rush && !s.reducedMotion && s.status==='playing'){
-        const scale=1+smooth(6,12,time)*breath*(s.modeId==='singularity'?.043:.029);
+        const scale=1+breath*(s.modeId==='singularity'?.043:.029);
         c.scale(scale,scale);
       }
       function arc(radius,points,move){
@@ -281,22 +277,37 @@
       }
       const rings=s.rings||[],maxR=(Math.hypot(W,H)/2+R*.8)/(R*APOTHEM);
       const nextIdx=menu?-1:rings.findIndex(ring=>dangerEnd(ring)>=time);
-      // Draw far to near (the generator is ordered by encounter time). Only
-      // incoming outer space is compressed; at contact both edges are exact.
+      // Retain only the original rush-mode lens. Standard walls keep native
+      // visual size and approach rate, and every mode is exact at contact.
+      const distance=radius=>rush&&radius>1.55?1.55+2.55*(-Math.expm1(-(radius-1.55)/2.55)):radius;
+      if(active && nextIdx>=0){
+        const gate=rings[nextIdx], until=gate.time-time;
+        const inner=distance(1+until*gate.speed-gate.thickness*.5);
+        // Faint dashed endcaps indicate an off-screen opening, never its
+        // physical radius. Disappear as the visible gate tips take over.
+        const alpha=.49*smooth(2.69,3.22,inner)*(1-smooth(3.68,4.55,until));
+        if(alpha>.025){
+          let shape=geometry.get(gate);
+          if(!shape){shape=wallGeometry(gate);geometry.set(gate,shape);}
+          c.save();c.lineCap='round';c.setLineDash([Math.max(3,R*.058),Math.max(3,R*.071)]);
+          for(const points of shape.forecast)line(2.89,points,rgba(primary,alpha),Math.max(1.05,R*.025));
+          c.restore();
+          for(const {dir,ray} of shape.tips)dotAt(2.89,dir,ray,Math.max(2.7,R*.055),
+            Math.max(1.2,R*.026),rgba(primary,alpha));
+        }
+      }
+      // Draw far to near (the generator is ordered by encounter time).
       for(let i=rings.length-1;i>=0;i--){
         const ring=rings[i], until=ring.time-time, mid=1+until*ring.speed;
         if(!Number.isFinite(mid)||mid<=0)continue;
         const half=ring.thickness*.5, end=menu?Infinity:dangerEnd(ring);
-        const identity=Math.max(1.40,1+ring.thickness+(root.OrbitEngine?.radialRadius||.067)+.03);
-        const distance=menu?(radius=>rush&&radius>1.55?1.55+2.55*(-Math.expm1(-(radius-1.55)/2.55)):radius):
-          radius=>approach(radius,identity);
         if(distance(mid)>maxR)continue;
         const inner=distance(Math.max(.006,mid-half)),outer=distance(mid+half);
         const focus=i===nextIdx
           ?(i===0?1:smooth(dangerEnd(rings[i-1]),dangerEnd(rings[i-1])+.18,time))
           :time>end&&time-end<.18?1-smooth(0,.18,time-end):0;
         const post=time>end?1-.83*smooth(0,.23,time-end):1;
-        const fade=smooth(.08,.51,mid)*post*(1-smooth(menu?(rush?1.9:1.7):2.9,menu?(rush?2.75:2.5):4.4,until));
+        const fade=smooth(.08,.51,mid)*post*(1-smooth(menu?(rush?1.9:1.7):2.56,menu?(rush?2.75:2.5):3.95,until));
         if(fade<=.002)continue;
         const near=1-smooth(.25,1.75,until);
         const strength=fade*(menu?.41+.48*near:.35+.27*near+.27*focus);
@@ -356,16 +367,12 @@
         c.beginPath();c.moveTo(-.19*R,.1*R);c.lineTo(-.085*R,-.105*R);c.lineTo(.015*R,.098*R);
         c.lineTo(.119*R,-.106*R);c.moveTo(.132*R,.094*R);c.lineTo(.195*R,-.036*R);c.stroke();c.restore();
       }
-      // A single, non-colliding guide just inside the rail points through the
-      // current gap. It stays on-screen even when the real wall is still distant.
-      if(active && nextIdx>=0){
-        const gate=rings[nextIdx], r=R*.77*hexRay(gate.angle), n=clamp(R*.092,4.2,9);
-        c.save();c.rotate(gate.angle);c.translate(r,0);
-        c.lineCap='round';c.lineJoin='round';
-        c.beginPath();c.moveTo(-n*.34,-n*.68);c.lineTo(n*.43,0);c.lineTo(-n*.34,n*.68);
-        c.lineWidth=Math.max(4,n*.79);c.strokeStyle='#152028';c.stroke();
-        c.lineWidth=Math.max(2.15,n*.38);c.strokeStyle='#f9ffe6';c.stroke();
-        c.restore();
+      // A tiny rail tick introduces the first gap, then leaves the playfield.
+      if(active && nextIdx>=0 && time<1.6){
+        const gate=rings[nextIdx], a=gate.angle, ray=hexRay(a), dir=[Math.cos(a),Math.sin(a)];
+        const alpha=1-smooth(.84,1.60,time);
+        dotAt(.84,dir,ray,Math.max(2.8,R*.057),2.65,rgba('12,21,28',alpha));
+        dotAt(.84,dir,ray,Math.max(2.8,R*.057),1.25,rgba('247,255,225',alpha*.88));
       }
       // Player: bright hull spans the same radial and angular sizes as its contact envelope.
       const playerRay=hexRay(angle), orbit=(Number.isFinite(s.playerRadius)?s.playerRadius:1)*R*playerRay;

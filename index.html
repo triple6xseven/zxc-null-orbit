@@ -9,16 +9,17 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="description" content="NULL ORBIT is a rhythm arcade game. Steer through gaps in the rings and ride the beat.">
   <title>NULL ORBIT · ZXC Arcade</title>
-  <link rel="icon" href="icon.svg?v=04.6" type="image/svg+xml">
-  <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png?v=04.6">
-  <link rel="manifest" href="orbit.webmanifest?v=04.6">
-  <link rel="stylesheet" href="orbit.css?v=04.6">
-  <script defer src="orbit-catalog.js?v=04.6"></script>
-  <script defer src="orbit-engine.js?v=04.6"></script>
-  <script defer src="orbit-render.js?v=04.6"></script>
-  <script defer src="orbit-audio.js?v=04.6"></script>
-  <script defer src="orbit-menu.js?v=04.6"></script>
-  <script defer src="orbit-app.js?v=04.6"></script>
+  <link rel="icon" href="icon.svg?v=04.7" type="image/svg+xml">
+  <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png?v=04.7">
+  <link rel="manifest" href="orbit.webmanifest?v=04.7">
+  <link rel="stylesheet" href="orbit.css?v=04.7">
+  <script defer src="orbit-catalog.js?v=04.7"></script>
+  <script defer src="orbit-engine.js?v=04.7"></script>
+  <script defer src="orbit-render.js?v=04.7"></script>
+  <script defer src="orbit-audio.js?v=04.7"></script>
+  <script defer src="orbit-music.js?v=04.7"></script>
+  <script defer src="orbit-menu.js?v=04.7"></script>
+  <script defer src="orbit-app.js?v=04.7"></script>
 </head>
 <body data-state="menu">
   <canvas id="arena" tabindex="-1" aria-label="Arena: steer the ship through gaps in the inbound rings"></canvas>
@@ -66,12 +67,12 @@
     </div>
     <div class="deck-foot">
     <p class="help"><span class="key-help"><kbd>←</kbd><kbd>→</kbd> or <kbd>A</kbd><kbd>D</kbd> to steer</span><span class="tap-help">Hold the left or right side to steer</span></p>
-    <p class="build-line"><span id="buildStatus" class="build-status">Build 04.6</span> <a id="buildUpdate" hidden>Update</a></p>
+    <p class="build-line"><span id="buildStatus" class="build-status">Build 04.7</span> <a id="buildUpdate" hidden>Update</a></p>
     </div>
     </div>
   </main>
 
-  <p id="runHint" class="run-hint" hidden>Hold to steer toward the lit gap</p>
+  <p id="runHint" class="run-hint" hidden>Hold to steer through the gap</p>
 
   <footer class="flight">
     <button class="pad" data-turn="-1" type="button" aria-label="Steer left">◀ <span>Left</span></button>

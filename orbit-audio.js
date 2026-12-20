@@ -418,7 +418,12 @@
       const pitches=success?[69,76,81]:[49,44];
       pitches.forEach((m,i)=>note(t+i*.061,m,.23+i*.028,i===0?.072:.045,success?'glass':'shadow',.012,.09,.42,[master]));
     }
-    return Object.freeze({start,pause:halt,stop:halt,setMuted,hit});
+    async function open() {
+      if(!init()) return null;
+      if(ctx.state!=='running') await ctx.resume();
+      return {ctx,master};
+    }
+    return Object.freeze({start,pause:halt,stop:halt,setMuted,hit,open});
   }
   const catalog=root.OrbitCatalog;
   root.OrbitAudio=Object.freeze({create,scoreIds:Object.freeze(Object.keys(tracks)),

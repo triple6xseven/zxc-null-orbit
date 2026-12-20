@@ -28,9 +28,14 @@
   const collections=Object.freeze([
     group('signal','New Courses'),group('arcade','Arcade'),group('trial','Challenges',['minute','daily'])
   ]);
-  const build='04.6';
+  const build='04.7';
+  const masters=Object.freeze({
+    pulse:Object.freeze({path:'music/pulse.m4a',beats:128}),
+    rift:Object.freeze({path:'music/rift.m4a',beats:128}),
+    vapor:Object.freeze({path:'music/vapor.m4a',beats:128})
+  });
   const has=(id)=>typeof id==='string' && Object.prototype.hasOwnProperty.call(courses,id);
   const numberOf=(version)=>typeof version==='string' && /^\d{1,3}\.\d{1,3}$/.test(version)
     ? version.split('.').reduce((n,part)=>n*1000+Number(part),0) : null;
-  return Object.freeze({courses,collections,build,has,numberOf,defaultMode:'undertow'});
+  return Object.freeze({courses,collections,masters,build,has,numberOf,defaultMode:'undertow'});
 });

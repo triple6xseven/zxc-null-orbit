@@ -44,7 +44,6 @@ const {courses}=require('./orbit-catalog.js');
       },id);
       assert.equal(outcome.state,'playing',id+' failed before the first gate cleared');
       assert.ok(outcome.score>=outcome.clearedAt-.02,id+' did not advance beyond the first gate');
-      assert.ok(outcome.hint,id+' lost its opening hint');
       console.log(id,outcome.score.toFixed(2));
     }
     assert.deepEqual(errors,[]);

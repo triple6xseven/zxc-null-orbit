@@ -2,7 +2,7 @@
 const fs=require('node:fs');
 const path=require('node:path');
 const catalog=require('./orbit-catalog.js');
-const webAssets=Object.freeze(['icon.svg','apple-touch-icon.png','orbit.webmanifest','orbit.css','orbit-catalog.js','orbit-engine.js','orbit-render.js','orbit-audio.js','orbit-menu.js','orbit-app.js']);
+const webAssets=Object.freeze(['icon.svg','apple-touch-icon.png','orbit.webmanifest','orbit.css','orbit-catalog.js','orbit-engine.js','orbit-render.js','orbit-audio.js','orbit-music.js','orbit-menu.js','orbit-app.js']);
 function render(html,build=catalog.build){
   if(catalog.numberOf(build)===null)throw new Error('Invalid build number');
   const escaped=asset=>asset.replaceAll('.','\\.');

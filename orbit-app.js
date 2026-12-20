@@ -10,7 +10,7 @@
   const menu=window.OrbitMenu.mount($('#courseControls'),catalog);
   const pads = [...document.querySelectorAll('[data-turn]')];
   const render = window.OrbitRender.create(arena, scheduleFrame);
-  const synth = window.OrbitAudio.create();
+  const synth = window.OrbitMusic.create(window.OrbitAudio.create(),catalog);
   const stageLabels = ['Entry', 'Build-up', 'Intercept', 'Limit', 'Resonance'];
   const stateText = {menu:'Choose a course',playing:'In orbit',paused:'Paused',over:'Signal lost',won:'Course cleared'};
   const step = 1 / 240, tau = Math.PI * 2;
@@ -104,7 +104,7 @@
   function show(next, detail) {
     status = next;
     document.body.dataset.state = next;
-    runHint.hidden = next !== 'playing' || elapsed >= 12;
+    runHint.hidden = next !== 'playing' || elapsed >= 4;
     setRunZoomGuard(next==='playing');
     clearInput(); accumulator = 0; last = null;
     statusOut.textContent = detail || stateText[next];
@@ -145,7 +145,7 @@
     }).catch(()=>{if(token===previewToken)stopPreview();});
   }
   function requestMusic() {
-    if (!muted) synth.start(modeId, mode().bpm, elapsed).catch(() => {});
+    if (!muted) synth.start(modeId, mode().bpm, elapsed, () => elapsed).catch(() => {});
   }
   function launch(retry = false) {
     stopPreview();
@@ -203,7 +203,7 @@
       updateBuildStatus();
     }
     elapsed = Math.min(mode().goal, elapsed + dt);
-    if(elapsed >= 12 && !runHint.hidden)runHint.hidden = true;
+    if(elapsed >= 4 && !runHint.hidden)runHint.hidden = true;
     angle = wrap(angle + dir * E.turnSpeed * dt);
     prepareRings();
     for (const ring of rings) {

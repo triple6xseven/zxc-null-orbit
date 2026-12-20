@@ -27,7 +27,7 @@ A rhythm survival arcade. Steer a ship around the core and find the next opening
 
 New walls enter from the distance rather than appearing at the ship. As a course progresses the walls speed up and openings tighten. Camera motion changes presentation, not what hits the ship. The generator leaves a route between the centers of consecutive openings without requiring maximum turn speed. That is a collision-model guarantee, not a claim that every pattern is easy to beat by hand.
 
-Links with `?mode=<course-id>` preselect a course without starting play or sound. The music is synthesized locally with Web Audio; there are no audio files to download. The rhythm and two-direction controls are inspired by [Super Hexagon](https://superhexagon.com/); the game's artwork, soundtrack and patterns are original.
+Links with `?mode=<course-id>` preselect a course without starting play or sound. Pulse, Rift and Vaporwave load one original stereo master on demand in the hosted game. The other courses use live Web Audio scores, which also serve as the local-file and network-error fallback. The rhythm and two-direction controls are inspired by [Super Hexagon](https://superhexagon.com/); the game's artwork, soundtrack and patterns are original.
 
 ## Build 04.5
 
@@ -45,7 +45,7 @@ Open `index.html`. The shipped game needs no build, Node.js, package install or 
 
 - `orbit-catalog.js` defines stable course IDs, sections, labels, tempos, goals, tracks and the build number. The menu reads this catalog directly.
 - `orbit-engine.js`: `OrbitEngine.create(courseId, seed).next()` generates deterministic walls. Each wall exposes a crossing time (seconds), opening angle and width (radians), inward speed and thickness. `radius(wall, time)` and `hit(wall, time, angle)` query the shared geometry; `camera(courseId, time)` provides visual rotation.
-- `orbit-render.js` draws the Canvas arena. `orbit-audio.js` holds the scores, synth and mix. `orbit-menu.js` builds the course chooser; `orbit-app.js` ties together controls, simulation, view state and storage.
+- `orbit-render.js` draws the Canvas arena. `orbit-audio.js` holds the live scores and synth; `orbit-music.js` handles recorded masters, beat-aligned resume and fallback. `orbit-menu.js` builds the course chooser; `orbit-app.js` ties together controls, simulation, view state and storage.
 
 ### Verify and publish
 
@@ -64,10 +64,13 @@ npx playwright install chromium
 node orbit-browser.test.cjs .
 node orbit-win.test.cjs .
 node orbit-opening.test.cjs .
+node orbit-music.test.cjs .
 ```
 
 These cover browser interaction, menu/pause rendering and successful runs in both finite challenges through normal controls. Use `node orbit-render.bench.cjs ../baseline .` to compare CPU time spent preparing Canvas frames across two local copies. See [PERFORMANCE.md](PERFORMANCE.md) for what the benchmark does and does not measure.
 
-### Opening and soundtrack pass (04.6)
+### Drive and original stereo masters (04.7)
 
-Endless courses teach the first turn before ramping back to their usual pace. The lit indicator shows the next gap; future walls can be read farther out. Existing personal bests are retained, though older endless runs used a different opening. Daily Run and 60 Seconds keep the same gate sequences. Several scores use new lead lines and revised mixes; preview them from the course selector.
+The wall rhythm, rotation and beat-scaled camera are back to 04.5. Distant gate edges are hinted without changing how physical walls move or where they collide. Existing records stay in place.
+
+The hosted game includes three original 32-bar stereo masters: [Glass Harbour](music/pulse.md), [Copper Circuit](music/rift.md) and [Sunset Mall](music/vapor.md). Each is loaded only when selected for play or preview. Playback seeks to the game clock when it starts or resumes, and loops on the musical boundary rather than any AAC padding. The linked notes include arrangement, source, and decoded loudness and peak measurements.
