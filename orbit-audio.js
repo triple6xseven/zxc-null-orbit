@@ -175,10 +175,13 @@
       let x=c.root+c.notes[n%c.notes.length]+12*(1+Math.floor(n/c.notes.length));
       while(x<min)x+=12;while(x>max)x-=12;return x;
     }
+    function harmonyAt(score,bar) {
+      const cycle=bar%32;return score.chords[(cycle%8+(cycle>=16?4:0))%score.chords.length];
+    }
     function playStep(i,t) {
       const score=scoreNow, bar=Math.floor(i/16), s=i%16, cycle=bar%32, sub=cycle%8;
       const bridge=cycle>=24&&cycle<28, lift=cycle>=8&&!bridge, resolve=cycle>=28, breakout=cycle>=16&&cycle<24;
-      const c=score.chords[(cycle>=16?(sub+4):sub)%score.chords.length], previous=score.chords[(sub+7)%score.chords.length];
+      const c=harmonyAt(score,bar), previous=harmonyAt(score,Math.max(0,bar-1));
       const swung=t+(s%2?st*score.swing:0), accent=s%4===0?1:.76;
       if(score.kick.includes(s)&&(!bridge||s===0&&bar%2===0))drum(swung,'kick',s===0?.85:s===12?.71:.64);
       if(score.snare.includes(s)&&(!bridge||bar%2===1&&s===8))drum(swung,'snare',s===12?.73:.64,sub===7?.035:0);
@@ -248,6 +251,13 @@
         st=60/clamp(Number(bpm)||140,45,230)/4;scoreNow=lookup(id);run=makeRun(scoreNow);
         const n=Number(offsetSeconds),elapsed=(Number.isFinite(n)?Math.max(0,n):0)+Math.max(0,clock()-requested);
         origin=ctx.currentTime+.019-elapsed;next=Math.max(0,Math.ceil((elapsed-.019)/st));lastCue=-2;
+        // A quiet bed rehydrates the sustained harmony on mid-bar resume.
+        // The beat grid is never moved, and no skipped drums are replayed.
+        if(!muted&&elapsed>.2&&next%16>2) {
+          const chord=harmonyAt(scoreNow,Math.floor(next/16));
+          note(ctx.currentTime+.016,voice(chord,1,55,67),.49,.045,scoreNow.key,.058,.18,.60,[run.left,run.send]);
+          note(ctx.currentTime+.041,voice(chord,3,58,71),.42,.04,scoreNow.key,.075,.15,.57,[run.right,run.send]);
+        }
         tick();timer=setInterval(tick,28);return true;
       } catch(_) {if(revision===token)halt();return false;}
     }
