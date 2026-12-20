@@ -1,0 +1,57 @@
+// Dev-only browser acceptance test. npm i --no-save playwright && npx playwright install chromium
+// node orbit-browser.test.cjs path/to/game [optional-screenshot-directory]
+// CHROMIUM_EXECUTABLE=/path/to/chromium is supported. Game does not load test dependencies.
+const {chromium}=require('playwright'), assert=require('node:assert/strict');
+const fs=require('node:fs/promises'), path=require('node:path'), http=require('node:http');
+(async()=>{
+ const root=path.resolve(process.argv[2]||'.'), out=process.argv[3], failures=[];
+ if(out) await fs.mkdir(out,{recursive:true});
+ const server=http.createServer(async(req,res)=>{
+   try {const route=new URL(req.url,'http://localhost').pathname; const file=path.resolve(root,'.'+ (route==='/'?'/index.html':decodeURIComponent(route)));
+    if(!file.startsWith(root+path.sep))throw 0;
+    const type={'.html':'text/html','.js':'text/javascript','.css':'text/css','.svg':'image/svg+xml'}[path.extname(file)]||'application/octet-stream';
+    const b=await fs.readFile(file); res.writeHead(200,{'Content-Type':type});res.end(b);
+   }catch{res.writeHead(404);res.end()}
+ });
+ let browser;try {
+ await new Promise((ok,fail)=>{server.once('error',fail);server.listen(0,'127.0.0.1',ok)});
+ const url='http://127.0.0.1:'+server.address().port+'/';
+ browser=await chromium.launch({executablePath:process.env.CHROMIUM_EXECUTABLE||undefined,headless:true,args:['--disable-dev-shm-usage']});
+ console.log('Browser:',browser.version());
+ for(const dev of [{name:'desktop',w:1280,h:800,touch:false},{name:'portrait',w:414,h:896,touch:true},{name:'compact-landscape',w:812,h:375,touch:true}]){
+ const c=await browser.newContext({viewport:{width:dev.w,height:dev.h},hasTouch:dev.touch,isMobile:dev.touch, deviceScaleFactor:1});
+ try {const p=await c.newPage();p.setDefaultTimeout(4000);
+ const errors=[];p.on('pageerror',e=>errors.push(String(e)));p.on('console',m=>{if(m.type()==='error')errors.push(m.text())});
+ p.on('response',r=>{if(r.status()>=400)errors.push('HTTP '+r.status()+' '+r.url())});
+ const state=async()=> p.getAttribute('body','data-state');
+ const t=async()=>parseFloat(await p.innerText('#elapsed'));
+ await p.goto(url);assert.equal(await state(),'menu');
+ const menuRect=await p.evaluate(()=>{const s=document.querySelector('#start').getBoundingClientRect();return [document.documentElement.scrollWidth,innerWidth,s.width,s.height,s.top,s.bottom,innerHeight]});
+ assert(menuRect[0]<=menuRect[1]+1,'no horizontal overflow '+menuRect);
+ const modes=p.locator('[data-mode]');assert.equal(await modes.count(),5);
+ for(const id of ['pulse','rift','minute','daily','collapse']){const b=p.locator('[data-mode="'+id+'"]');await b.click();assert.equal(await b.getAttribute('aria-pressed'),'true');}
+ if(out)await p.screenshot({path:path.join(out,'menu-'+dev.name+'.png')});
+ const mute=p.locator('#sound'), initial=await mute.getAttribute('aria-pressed');await mute.click();assert.notEqual(await mute.getAttribute('aria-pressed'),initial);await mute.click();assert.equal(await mute.getAttribute('aria-pressed'),initial);
+ await p.locator('#start').click();await p.waitForFunction(()=>document.body.dataset.state==='playing'&&parseFloat(document.querySelector('#elapsed').textContent)>0.1);
+ if(dev.touch){const s=await c.newCDPSession(p), pad=p.locator('[data-turn="1"]'), box=await pad.boundingBox(); assert(box&&box.width>0,'right touch target');
+  await s.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:box.x+box.width/2,y:box.y+box.height/2}]});
+  await p.waitForFunction(()=>document.querySelector('[data-turn="1"]').classList.contains('is-held'));
+  await s.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+  await p.waitForFunction(()=>!document.querySelector('[data-turn="1"]').classList.contains('is-held'));await s.detach();
+ }else {await p.keyboard.down('ArrowLeft');await p.waitForFunction(()=>document.querySelector('[data-turn="-1"]').classList.contains('is-held'));await p.keyboard.up('ArrowLeft');await p.waitForFunction(()=>!document.querySelector('[data-turn="-1"]').classList.contains('is-held'));}
+ if(out)await p.screenshot({path:path.join(out,'play-'+dev.name+'.png')});
+ await p.locator('#pause').click();assert.equal(await state(),'paused');const frozen=await t();await p.waitForTimeout(170);assert.equal(await t(),frozen);
+ await p.locator('#start').click();await p.waitForFunction(v=>document.body.dataset.state==='playing'&&parseFloat(document.querySelector('#elapsed').textContent)>v+.06,frozen);
+ if(!dev.touch){await p.keyboard.press('Escape');assert.equal(await state(),'paused');await p.locator('#start').click();
+ // An unattended run must complete as a loss; the HUD record survives refresh.
+ await p.waitForFunction(()=>document.body.dataset.state==='over',null,{timeout:35000});
+ const best=Number(await p.innerText('#best'));assert(best>0);
+ await p.locator('#restart').click();assert.equal(await state(),'playing');
+ await p.reload();assert.equal(await state(),'menu');assert.equal(Number(await p.innerText('#best')),best);assert.equal(await p.locator('[data-mode="collapse"]').getAttribute('aria-pressed'),'true');
+ }
+ assert.deepEqual(errors,[]);console.log('PASS',dev.name,'layout, 5 modes, mute, real steering press/release, pause/freeze/resume'+(!dev.touch?', loss/retry + record persisted':''));
+ }catch(e){failures.push(dev.name+': '+e.message);console.error('FAIL',dev.name,e.message)}finally{await c.close()}
+ }
+ assert.deepEqual(failures,[]);
+ }finally{if(browser)await browser.close(); await new Promise(ok=>server.close(ok))}
+})().catch(e=>{console.error(e.message);process.exitCode=1});
