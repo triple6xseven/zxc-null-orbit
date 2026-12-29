@@ -9,6 +9,8 @@ A rhythm survival arcade. Steer a ship around the core and find the next opening
 - **Music:** use the track preview to listen without starting a run. Sound starts after a user action; the mute setting and best times are stored in this browser.
 - **Accessibility:** backgrounding the tab pauses play. Reduced Motion disables camera rotation. The game prevents accidental pinch and double-tap zoom during a run without disabling page zoom in the menus or on pause.
 
+The [published build](https://triple6xseven.github.io/zxc-null-orbit/orbit-version.json) has 11 courses, including two finite challenges. The [browser regression](orbit-win.test.cjs) steers through both challenges with keyboard events and a simulated clock; the [render benchmark](PERFORMANCE.md) measures Canvas submission time, not device FPS.
+
 ## Courses
 
 | Section | Course | BPM | What to expect | Original track |
@@ -29,7 +31,7 @@ New walls enter from the distance rather than appearing at the ship. As a course
 
 Links with `?mode=<course-id>` preselect a course without starting play or sound. Pulse, Rift and Vaporwave load one original stereo master on demand in the hosted game. The other courses use live Web Audio scores, which also serve as the local-file and network-error fallback. The rhythm and two-direction controls are inspired by [Super Hexagon](https://superhexagon.com/); the game's artwork, soundtrack and patterns are original.
 
-## Build 04.5
+## Menu and update checks
 
 The redesigned menu puts course selection and soundtrack preview up front. The full game and repository documentation are in English. This build also includes the new browser and home-screen icon assets, and keeps touch turns from zooming the page during a run.
 
